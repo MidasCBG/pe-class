@@ -20,21 +20,19 @@ const TF = engine();
 function checkRounds(rounds,capacity,expected) {
   assert.equal(rounds.flat().length,expected);
   assert.equal(new Set(rounds.flat().map(game => game.key ?? game.id)).size,expected);
-  let previous = new Set();
   const matchRound = new Map();
   rounds.forEach((round,index) => {
+    assert.ok(round.length > 0,"Every round must contain a real game");
     assert.ok(round.length <= capacity);
     const occupied = new Set();
     for (const game of round) {
       for (const resource of new Set(game.resources)) {
         assert.ok(!occupied.has(resource),"concurrent resource: "+resource);
-        assert.ok(!previous.has(resource),"consecutive resource: "+resource);
         occupied.add(resource);
       }
-      for (const dep of game.dependsOn ?? []) assert.ok(matchRound.get(dep) < index-1);
+      for (const dep of game.dependsOn ?? []) assert.ok(matchRound.get(dep) < index);
       if (game.id !== undefined) matchRound.set(game.id,index);
     }
-    previous = occupied;
   });
 }
 function firstCoverage(rounds,n) {
@@ -71,7 +69,7 @@ test("six classes rotate for every capacity, including the three-court example",
     }
   }
 });
-test("full, partial, grouped and split leagues keep all games and enforce student/team rest",() => {
+test("all league modes preserve games, avoid concurrent conflicts and never insert an empty round",() => {
   for (const capacity of [1,2,3,5,Infinity]) for (const mode of ["full","partial","groups","split"]) {
     const teams = ids(18),classes = teams.map(i => String(i%6+1));
     const shared = teams.map(i => i === 0 || i === 5 ? ["1:1"] : i === 8 || i === 17 ? ["2:2"] : []);
@@ -94,16 +92,43 @@ test("full leagues cover everyone early across team counts, orders and capacitie
     const rounds = TF.leagueOrder(cards,ids(n).map(() => []),capacity,ids(n).map(i => String(i%6+1)));
     checkRounds(rounds,capacity,n*(n-1)/2);
     const minimum = n%2 ? Math.max(3,Math.ceil(n/(capacity*2))) : Math.ceil(n/(capacity*2));
-    assert.equal(firstCoverage(rounds,n),minimum,"first coverage for "+n+" / "+capacity);
+    const first = firstCoverage(rounds,n);
+    assert.ok(first >= Math.ceil(n/(capacity*2)) && first <= minimum,"first coverage for "+n+" / "+capacity+": "+first);
   }
 });
-test("both knockout modes respect dependencies and shared-player rest, even with byes",() => {
+test("both knockout modes respect dependencies and shared-player concurrency without empty rounds",() => {
   for (const n of [2,3,5,8,19,24]) for (const placement of [false,true]) for (const capacity of [1,3,Infinity]) {
     const bracket = TF.tournament(TF.shuffle(ids(n)),placement);
     const shared = ids(n).map(i => i === 0 || i === n-1 ? ["1:1"] : []);
     const rounds = TF.tournamentOrder(bracket,shared,capacity,ids(n).map(i => String(i%6+1)));
     checkRounds(rounds,capacity,bracket.matches.length);
   }
+});
+test("ten teams without a court limit use nine real rounds, rather than whole-group rest rounds",() => {
+  const teams = ids(10);
+  for (const capacity of [undefined,Infinity,5]) {
+    const rounds = TF.leagueOrder([{title:"full",ids:teams,rounds:TF.league(teams)}],teams.map(() => []),capacity);
+    checkRounds(rounds,capacity ?? Infinity,45);
+    assert.equal(rounds.length,9);
+    assert.ok(rounds.every(round => round.length === 5));
+  }
+});
+test("available teams rotate with balanced gaps and shared students never play simultaneously",() => {
+  for (const [n,capacity,largestGap] of [[19,3,4],[10,2,3]]) {
+    const teams = ids(n),rounds = TF.leagueOrder([{title:"full",ids:teams,rounds:TF.league(teams)}],teams.map(() => []),capacity,teams.map(i => String(i%6+1)));
+    const previous = new Map(),appearances = new Map();
+    rounds.forEach((round,index) => round.forEach(game => game.teams.forEach(team => {
+      if (previous.has(team)) {
+        const gap = index-previous.get(team)-1;
+        assert.ok(gap >= 1 && gap <= largestGap,"Uneven rest gap for team "+team+": "+gap);
+      }
+      previous.set(team,index); appearances.set(team,(appearances.get(team) ?? 0)+1);
+    })));
+    assert.ok([...appearances.values()].every(count => count === n-1));
+  }
+  const teams = ids(4),rounds = TF.leagueOrder([{title:"full",ids:teams,rounds:TF.league(teams)}],teams.map(() => ["1:1"]),3);
+  checkRounds(rounds,3,6);
+  assert.ok(rounds.every(round => round.length === 1));
 });
 function opening(order,family) {
   const games = family === "league" ? TF.league(order,1)[0].games :
@@ -182,8 +207,8 @@ function app(storage = new Map(),seed = 31) {
   context.TeamExcel.download = blob => { downloaded = blob; };
   const view = load(context,"teams-fixtures-ui.js","FixtureView");
   const roster = ids(19).map(i => [{class:String(i%6+1),number:i+1,name:"학생"+(i+1),gender:"남"}]);
-  view.init(get,(...args) => new Element(...args),() => [],() => ({teams:roster,individual:false,targetSize:1}),() => false,{});
-  return {get,context,fixtures,storage,state:() => JSON.parse(storage.get(storageKey)),
+  const controller = view.init(get,(...args) => new Element(...args),() => [],() => ({teams:roster,individual:false,targetSize:1}),() => false,{});
+  return {get,context,fixtures,storage,controller,state:() => JSON.parse(storage.get(storageKey)),
     downloaded:() => downloaded,restore:() => events.get("storage")({key:storageKey})};
 }
 test("reset clears persisted schedule/results; regeneration draws anew and survives reload",async () => {
@@ -193,11 +218,13 @@ test("reset clears persisted schedule/results; regeneration draws anew and survi
     a.get("parallel-games").value = "3";
     await a.get("make-fixtures").click();
     const original = a.state(); assert.ok(original.schedule,a.get("fixture-status").textContent);
+    assert.equal(a.get("fixture-options").open,false);
     const button = a.get("fixture-schedule").querySelector(".match-side");
     await button.click();
     assert.equal(a.state()[family === "league" ? "leaguePicks" : "picks"].length,1);
     await a.get("reset-fixtures").click(); await a.get("confirm-fixture-reset").click();
     assert.equal(a.state().schedule,null); assert.deepEqual(a.state().picks,[]); assert.deepEqual(a.state().leaguePicks,[]);
+    assert.equal(a.get("fixture-options").open,true);
     assert.equal(a.get("fixture-schedule").querySelector(".match-side"),undefined);
     const reopened = app(a.storage);
     assert.equal(reopened.get("fixture-schedule").querySelector(".match-side"),undefined);
@@ -207,6 +234,7 @@ test("reset clears persisted schedule/results; regeneration draws anew and survi
     assert.notEqual(opening(next.schedule.drawOrder,family),opening(original.schedule.drawOrder,family));
     assert.deepEqual(next.picks,[]); assert.deepEqual(next.leaguePicks,[]);
     const again = app(reopened.storage);
+    assert.equal(again.get("fixture-options").open,false);
     assert.deepEqual(again.state(),next);
     assert.equal(again.get("fixture-schedule").querySelectorAll(".match-side").length,
       reopened.get("fixture-schedule").querySelectorAll(".match-side").length);
@@ -258,6 +286,23 @@ test("Excel retains the randomized draw, winners and set scores and imports with
     assert.deepEqual(b.state(),state);
     assert.match(b.get("fixture-status").textContent,/복원할 수 없습니다/);
   }
+});
+test("ten-team results keep scores on reload, fold the controls and export without whole-group rest labels",async () => {
+  const a = app(); await a.get("import-teams").click();
+  const roster = a.state(); roster.teams = roster.teams.slice(0,10);
+  a.storage.set(storageKey,JSON.stringify(roster)); a.restore();
+  await a.get("make-fixtures").click();
+  assert.equal(a.get("fixture-options").open,false);
+  assert.equal(a.get("fixture-schedule").querySelector(".fixture-play-order").querySelector("ol").children.length,9);
+  assert.equal(a.get("fixture-schedule").querySelector(".fixture-rest-note"),undefined);
+  await a.get("fixture-schedule").querySelector(".match-side").click();
+  const recorded = a.state().leaguePicks;
+  a.restore(); assert.deepEqual(a.state().leaguePicks,recorded);
+  assert.equal(a.get("fixture-options").open,false);
+  assert.doesNotMatch(JSON.stringify(a.controller.exportSchedule()),/휴식 라운드|쉬는 라운드/);
+  await a.get("save-fixtures-excel").click();
+  const bytes = Buffer.from(await a.downloaded().arrayBuffer()).toString("utf8");
+  assert.doesNotMatch(bytes,/휴식 라운드|쉬는 라운드/);
 });
 test("legacy schedules without a drawOrder still restore",async () => {
   const a = app(); await a.get("import-teams").click(); await a.get("make-fixtures").click();

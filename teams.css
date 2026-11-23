@@ -13,7 +13,7 @@ h1,h2,h3,p{margin:0}
 h1{font-size:clamp(25px,2.65vw,37px);line-height:1.13;letter-spacing:-.065em}
 h2{font-size:23px;letter-spacing:-.055em}
 h3{font-size:17px;letter-spacing:-.035em}
-.team-page{height:100svh;padding:16px clamp(16px,2.2vw,34px);display:flex;flex-direction:column;gap:12px}
+.team-page{height:auto;min-height:100svh;padding:16px clamp(16px,2.2vw,34px);display:flex;flex-direction:column;gap:12px}
 .page-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .eyebrow{font-size:11px;letter-spacing:.1em;font-weight:800;color:#647166;margin-bottom:5px}
 .local-badge{font-weight:750;font-size:14px;color:#3c654d;padding:7px 10px;background:#e7f0e6;border:1px solid #d1dfce;border-radius:10px;white-space:nowrap}
@@ -21,7 +21,7 @@ h3{font-size:17px;letter-spacing:-.035em}
 .privacy strong{color:#285038}
 .notice:empty{display:none}
 .notice{font-size:14px;color:#733a20;background:#fff0df;border-radius:9px;padding:8px 12px}
-.workspace{min-height:0;flex:1;display:grid;grid-template-columns:minmax(320px,.95fr) minmax(400px,1.35fr);gap:14px}
+.workspace{min-height:0;flex:none;display:grid;grid-template-columns:minmax(320px,.95fr) minmax(400px,1.35fr);gap:14px;align-items:start}
 .card{border:1px solid var(--line);border-radius:20px;background:white;padding:16px;min-height:0;min-width:0;display:flex;flex-direction:column;gap:12px}
 .card-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #roster-count,#selected-count{font-size:14px;font-weight:650;color:#607266}
@@ -37,7 +37,7 @@ h3{font-size:17px;letter-spacing:-.035em}
 #class-filters{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .class-label,.color-toggle{display:flex;gap:5px;align-items:center;font-size:14px}
 .gender-legend{font-size:12px;color:#657165}
-.roster-scroll{flex:1;min-height:90px;overflow:auto;border-top:1px solid var(--line)}
+.roster-scroll{flex:none;min-height:90px;overflow:visible;border-top:1px solid var(--line)}
 .roster-name-actions{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .roster-student-name{overflow-wrap:anywhere}
 .roster-exclude{font-size:12px;min-height:28px;padding:3px 7px;white-space:nowrap}
@@ -63,7 +63,7 @@ td:last-child{font-weight:700}
 .editor-heading,.editor-actions{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .sensitive{font-size:12px;color:#8a4a23;background:#fff0db;border-radius:6px;padding:4px 7px}
 .small{font-size:13px;line-height:1.45;color:#657168}
-.student-rows{flex:1;min-height:110px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:2px}
+.student-rows{flex:none;min-height:110px;overflow:visible;display:flex;flex-direction:column;gap:10px;padding:2px}
 .student-row{border:1px solid #dfe4df;border-radius:12px;padding:9px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
 .student-row label{display:grid;gap:3px;font-size:12px;color:#536258}
 .student-row label.name{grid-column:span 2}
@@ -91,7 +91,7 @@ td:last-child{font-weight:700}
 .size-inputs input{width:65px;min-height:34px;border-color:#a6aed0;background:#fff}
 .generate-row{display:flex;justify-content:flex-end}
 .result-summary{font-size:14px;color:#4c5e50;min-height:20px}
-.team-results{flex:1;overflow:auto;min-height:100px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:10px}
+.team-results{flex:none;overflow:visible;min-height:100px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:10px}
 .results-empty{grid-column:1/-1;align-self:center;padding:35px 12px}
 .results-empty h3{font-size:21px;color:#42574a;margin:12px 0 8px}
 .team-icon{font-size:35px;letter-spacing:.1em;color:#969cb8}
@@ -131,8 +131,12 @@ dialog{border:1px solid #d9dfda;border-radius:20px;max-width:470px;padding:25px;
 dialog h2{font-size:23px;margin-bottom:12px}
 dialog p{line-height:1.7;color:#4b5b51}
 dialog::backdrop{background:#172c24a3}
+dialog:not(.fixture-presentation){max-height:calc(100svh - 24px);overflow:auto;overscroll-behavior:contain}
+html[data-team-embedded]{overflow:hidden}
+html[data-team-embedded] .team-page{min-height:0}
+html[data-team-embedded] dialog[open]:not(.fixture-presentation){position:fixed;inset:var(--team-dialog-top,50%) auto auto 50%;margin:0;transform:translate(-50%,-50%);max-height:var(--team-dialog-max-height,calc(100svh - 24px))}
 .dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 @media(max-width:1050px){.team-page{padding:13px;gap:9px}.workspace{grid-template-columns:minmax(280px,.95fr) minmax(330px,1.1fr);gap:10px}.card{padding:12px}.privacy{font-size:12px}.condition-groups button{font-size:12px;padding:5px 7px}}
-@media(max-width:760px){.team-page{height:auto;min-height:100svh}.workspace{display:flex;flex-direction:column}.card{min-height:350px}.roster-scroll{max-height:320px}.student-rows{max-height:500px}.team-results{overflow:visible}.local-badge{font-size:12px}.page-heading{align-items:flex-start}.privacy{font-size:13px}.condition-groups button{font-size:14px}h1{font-size:26px}}
+@media(max-width:760px){.workspace{display:flex;flex-direction:column;align-items:stretch}.card{min-height:0}.roster-scroll,.student-rows{max-height:none}.local-badge{font-size:12px}.page-heading{align-items:flex-start}.privacy{font-size:13px}.condition-groups button{font-size:14px}h1{font-size:26px}}
 @media(max-width:400px){.team-results{grid-template-columns:1fr}.team-page{padding:10px}.card{padding:11px}.local-badge{display:none}.student-row{gap:5px}}
 @media(max-width:480px){.condition-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}

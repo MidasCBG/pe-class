@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>팀편성 · 체육 교실</title>
-<link rel="stylesheet" href="./teams.css?v=team-card-actions">
-<link rel="stylesheet" href="./teams-fixtures.css?v=standings-members">
+<link rel="stylesheet" href="./teams.css?v=page-scroll">
+<link rel="stylesheet" href="./teams-fixtures.css?v=fixture-summary-align">
 <script defer src="./teams-excel.js?v=member-swap"></script>
 <script defer src="./teams-balance.js?v=2026-team-size-balance"></script>
-<script defer src="./teams-fixtures.js?v=rested-fair-draw"></script>
+<script defer src="./teams-fixtures.js?v=balanced-spacing"></script>
 <script defer src="./teams-bracket.js?v=2026-individual-fixtures"></script>
-<script defer src="./teams-fixtures-ui.js?v=standings-members"></script>
+<script defer src="./teams-fixtures-ui.js?v=compact-fixtures"></script>
 <script defer src="./teams-image.js?v=2026-individual-fixtures"></script>
 <script defer src="./teams-member-edit.js?v=team-card-actions"></script>
 <script defer src="./teams.js?v=team-card-actions"></script>
+<script defer src="./teams-layout.js?v=compact-fixtures"></script>
 </head>
 <body>
 <main class="team-page">
@@ -87,7 +88,7 @@
         <button class="gender-color-button" id="fixture-colors" type="button" aria-pressed="true">성별 색상 표시 <span class="gender-color-state" aria-hidden="true">켜짐</span></button>
         <span class="gender-legend">남 · 파랑 / 여 · 보라</span>
       </div>
-      <div id="fixture-team-list" class="fixture-team-list"></div>
+      <div id="fixture-team-list" class="fixture-team-list" role="region" aria-label="참가 팀 명단" tabindex="0"></div>
     </section>
     <section class="card fixture-board" aria-labelledby="fixture-board-title">
       <header class="card-header"><div><p class="eyebrow">02 / MATCHES</p><h2 id="fixture-board-title">대진표</h2></div>
@@ -104,7 +105,8 @@
         <strong>PC ↔모바일</strong>
         엑셀 저장시 참가팀, 대진표, 승패와 점수가 모두 저장되며, 이 파일을 PC나 모바일에서 불러오면 모든 자료가 그대로 보여집니다.
       </p>
-      <div class="fixture-controls">
+      <details class="fixture-controls" id="fixture-options" open>
+        <summary id="fixture-options-summary">경기 설정</summary>
         <div class="fixture-control-groups">
           <fieldset class="fixture-control-group">
             <legend>경기 방식</legend>
@@ -146,9 +148,9 @@
           </fieldset>
         </div>
         <p id="fixture-hint" class="small"></p>
-      </div>
+      </details>
       <p id="fixture-status" class="small" role="status"></p>
-      <div id="fixture-schedule" class="fixture-schedule"></div>
+      <div id="fixture-schedule" class="fixture-schedule" role="region" aria-label="경기 진행 순서와 대진표" tabindex="0"></div>
     </section>
   </div>
 </main>

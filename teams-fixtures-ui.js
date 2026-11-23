@@ -172,6 +172,8 @@ const FixtureView = (() => {
       rows.replaceChildren(el("p","empty",teams.length ? "경기 방식을 고른 뒤 ‘대진표 만들기’를 눌러 주세요." : "왼쪽에서 편성된 팀을 가져오세요."));
       get("save-fixtures-image").disabled = true;
       get("expand-fixtures").disabled = true;
+      get("fixture-options").open = true;
+      get("fixture-options-summary").textContent = "경기 설정";
     }
     function updateResultSettings() {
       get("fixture-score-format-label").hidden = resultMode.value !== "score";
@@ -401,14 +403,11 @@ const FixtureView = (() => {
       const order = el("details","fixture-play-order");
       order.append(el("summary","","경기 진행 순서 · "+playRounds.length+"라운드"));
       const note = schedule.options.capacity ? "라운드마다 최대 "+schedule.options.capacity+"경기" : "동시 경기 수 제한 없음";
-      order.append(el("p","small",note+" · 같은 라운드의 경기만 동시에 진행하세요. 팀과 중복 배정 학생은 한 라운드 이상 쉬도록 배정합니다."));
+      order.append(el("p","small",note+" · 같은 라운드의 경기만 동시에 진행하세요. 참가 팀 수와 동시 경기 수를 고려해 팀별 출전 간격을 고르게 배정합니다."));
       const list = el("ol");
-      for (const round of playRounds) list.append(el("li","",round.length ? round.map(labelGame).join(" / ") : "휴식 · 다음 경기 전 쉬는 라운드"));
+      for (const round of playRounds) list.append(el("li","",round.map(labelGame).join(" / ")));
       order.append(list);
       rows.prepend(order);
-      const rests = playRounds.flatMap((round,index) => round.length ? [] : [index+1]);
-      if (rests.length) rows.prepend(el("p","small fixture-rest-note",
-        "휴식 라운드 · "+rests.join(", ")+"라운드에는 연속 출전을 피하기 위해 경기를 진행하지 않습니다."));
       return order;
     }
     function renderLeague() {
@@ -688,6 +687,8 @@ const FixtureView = (() => {
       }
       get("save-fixtures-image").disabled = false;
       get("expand-fixtures").disabled = false;
+      get("fixture-options-summary").textContent = "경기 설정 · "+schedule.name+
+        (schedule.options.capacity ? " · 동시 최대 "+schedule.options.capacity+"경기" : " · 동시 경기 수 미지정");
     }
     get("make-fixtures").addEventListener("click", () => {
       status("");
@@ -706,7 +707,7 @@ const FixtureView = (() => {
             groups:get("fixture-group-count").value,assignment:get("fixture-assignment").value,assignments:[...assignments]}};
         resetSchedule(); schedule = next;
         lastDrawOrder = ids;
-        renderSchedule(); persist();
+        renderSchedule(); get("fixture-options").open = false; persist();
       } catch (error) { status(error.message); }
     });
     function bindReset(button, dialogId, action, confirmation) {
@@ -756,6 +757,7 @@ const FixtureView = (() => {
           leaguePicks = new Map((saved.leaguePicks ?? []).map(([key,result]) =>
             [key,typeof result === "number" ? {winner:result} : result]));
           renderSchedule();
+          get("fixture-options").open = false;
         }
         renderTeams();
     }
@@ -795,9 +797,6 @@ const FixtureView = (() => {
           for (const {a,b,key} of games) addMatch(card.title,number,teamName(a),teamName(b),leaguePicks.get(key));
           for (const team of idle) addMatch(card.title,number,teamName(team),"",null,"쉬는 팀");
         }
-      }
-      for (const [index,round] of playRounds.entries()) {
-        if (!round.length) addMatch("경기 진행 순서",index+1,"","",null,"휴식 · 다음 경기 전 쉬는 라운드");
       }
       return matches;
     }
@@ -857,10 +856,9 @@ const FixtureView = (() => {
             [...picks].filter(([,result]) => result.scores).sort(([a],[b]) => a-b).map(([id,result]) =>
               ({text:id+"경기 · "+teamName(result.left)+" vs "+teamName(result.right)+" · "+scoreSummary(result,true)}))}] : []),
           ...(playRounds.length ? [{title:"경기 진행 순서",lines:playRounds.map((round,index) =>
-            ({text:(index+1)+"라운드 · "+(round.length ? round.map(({id}) => id+"경기").join(" / ") : "휴식")}))}] : [])
+            ({text:(index+1)+"라운드 · "+round.map(({id}) => id+"경기").join(" / ")}))}] : [])
         ] :
-          [...(playRounds.some(round => !round.length) ? [{title:"휴식 라운드",lines:playRounds.flatMap((round,index) =>
-            round.length ? [] : [{text:(index+1)+"라운드 · 다음 경기 전 휴식"}])}] : []),...leagueCards.map((card,cardIndex) => ({
+          leagueCards.map((card,cardIndex) => ({
             title:card.title,
             lines:[...standings(card,cardIndex).map(({team,wins,losses,rate}) => ({text:teamWithMembers(team)+" · "+wins+"승 "+losses+"패 · "+rate})),...displayLeagueRounds(card,cardIndex).flatMap(round => [
               {text:round.number+"라운드",heading:true},
@@ -873,7 +871,7 @@ const FixtureView = (() => {
               }),
               ...round.idle.map(team => ({text:"쉬는 팀 · "+teamName(team)}))
             ])]
-          }))]
+          }))
       };
     }
     updateModes();

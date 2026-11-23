@@ -127,7 +127,7 @@ const TeamFixtures = (() => {
 
   function playOrder(phases, capacity = Infinity) {
     const rounds = [], lastClassRound = new Map(), lastMatchRound = new Map();
-    const played = new Map(), lastTeamRound = new Map();
+    const played = new Map(), lastTeamRound = new Map(), lastResourceRound = new Map();
     let previous = new Set();
     for (const phase of phases) {
       const pending = new Set(phase);
@@ -138,9 +138,13 @@ const TeamFixtures = (() => {
       while (pending.size) {
         if ([...remainingByClass.keys()].every(cls => represented.has(cls))) represented.clear();
         const round = [], occupied = new Set(), classCounts = new Map();
-        const available = [...pending].filter(game =>
+        let available = [...pending].filter(game =>
           game.resources.every(resource => !previous.has(resource)) &&
           (game.dependsOn ?? []).every(id => lastMatchRound.get(id) !== rounds.length-1));
+        // A round must contain actual games. If everyone remaining played in
+        // the preceding round, choose the least repeated sides instead of
+        // inserting a fictitious round in which the entire class rests.
+        if (!available.length) available = [...pending];
         for (let slot = 0; slot < capacity && available.length; slot++) {
           let bestIndex = -1, bestScore;
           for (const [index,game] of available.entries()) {
@@ -149,11 +153,16 @@ const TeamFixtures = (() => {
             const load = game.classes.reduce((sum,cls) => sum+(classCounts.get(cls) ?? 0),0);
             const recent = Math.max(-1,...game.classes.map(cls => lastClassRound.get(cls) ?? -1));
             const counts = game.teams.map(team => played.get(team) ?? 0);
-            // First appearances take priority over repeat games. Then rotate
-            // classes, balance appearances and prefer teams that waited longer.
-            const score = [counts.filter(count => !count).length,newClasses,
-              -Math.max(...counts),-counts.reduce((sum,count) => sum+count,0),-load,
-              -Math.max(-1,...game.teams.map(team => lastTeamRound.get(team) ?? -1)),
+            const recentPlayers = game.players.filter(player => previous.has(player)).length;
+            const recentSides = game.teams.filter(team => previous.has(team)).length+
+              (game.dependsOn ?? []).filter(id => lastMatchRound.get(id) === rounds.length-1).length;
+            const last = Math.max(-1,...game.resources.map(resource => lastResourceRound.get(resource) ?? -1),
+              ...(game.dependsOn ?? []).map(id => lastMatchRound.get(id) ?? -1));
+            // Balance appearances and waiting time, while rotating classes.
+            // Same-round team/student collisions always remain forbidden.
+            const score = [-recentPlayers,-recentSides,counts.filter(count => !count).length,
+              -Math.max(...counts),-counts.reduce((sum,count) => sum+count,0),-last,
+              -game.teams.reduce((sum,team) => sum+(lastTeamRound.get(team) ?? -1),0),newClasses,-load,
               -recent,game.players.length];
             const difference = bestScore && score.findIndex((value,i) => value !== bestScore[i]);
             if (bestScore && (difference === -1 || score[difference] < bestScore[difference])) continue;
@@ -168,7 +177,10 @@ const TeamFixtures = (() => {
             lastTeamRound.set(team,rounds.length);
           }
           if (game.id !== undefined) lastMatchRound.set(game.id,rounds.length);
-          for (const resource of game.resources) occupied.add(resource);
+          for (const resource of game.resources) {
+            occupied.add(resource);
+            lastResourceRound.set(resource,rounds.length);
+          }
           for (const cls of game.classes) {
             represented.add(cls);
             classCounts.set(cls,(classCounts.get(cls) ?? 0)+1);
@@ -177,8 +189,6 @@ const TeamFixtures = (() => {
             else remainingByClass.delete(cls);
           }
         }
-        // When all remaining games involve a team/student from the previous
-        // round, insert an explicit rest round instead of playing back to back.
         for (const cls of classCounts.keys()) lastClassRound.set(cls,rounds.length);
         rounds.push(round);
         previous = new Set(round.flatMap(game => game.resources));
@@ -187,7 +197,7 @@ const TeamFixtures = (() => {
     return rounds;
   }
 
-  function tournamentOrder(bracket, shared, capacity, classes = []) {
+  function tournamentOrder(bracket, shared, capacity = Infinity, classes = []) {
     const possible = new Map(), knownClass = new Map(), phases = [];
     for (const stage of bracket.stages) {
       const phase = phases[stage.depth-1] ??= [];
@@ -198,7 +208,7 @@ const TeamFixtures = (() => {
         const [left,right] = [a,b].map(ref => ref.team === undefined ? knownClass.get(ref.match) : classes[ref.team]);
         if (left && left === right) knownClass.set(id,left);
         // Winner and loser are different teams, even before their names are
-        // known. Dependencies enforce rest after their preceding match.
+        // known. Dependencies help space them after their preceding match.
         const teams = [a,b].map(ref => ref.team ?? "match:"+ref.match+":"+ref.outcome);
         phase.push({id,teams,resources:[...teams,...players],players,
           dependsOn:[a,b].filter(ref => ref.match !== undefined).map(ref => ref.match),
@@ -208,7 +218,7 @@ const TeamFixtures = (() => {
     return playOrder(phases,capacity);
   }
 
-  function leagueOrder(cards, shared, capacity, classes = []) {
+  function leagueOrder(cards, shared, capacity = Infinity, classes = []) {
     const phases = new Map();
     for (const [cardIndex,card] of cards.entries()) {
       const phaseNumber = card.phase ?? (card.title.includes("2차 · ") ? 2 : 1);
@@ -224,6 +234,20 @@ const TeamFixtures = (() => {
     }
     const phasesInOrder = [...phases].sort(([a],[b]) => a-b).map(([,games]) =>
       games.sort((a,b) => a.roundIndex-b.roundIndex));
+    // When every logical round already fits, keep the circle-method waves:
+    // equal appearances, rotating byes and no needless extra rounds.
+    if (shared.every(players => !players.length)) {
+      const waves = phasesInOrder.flatMap(games => {
+        const grouped = new Map();
+        for (const game of games) {
+          if (!grouped.has(game.roundIndex)) grouped.set(game.roundIndex,[]);
+          grouped.get(game.roundIndex).push(game);
+        }
+        return [...grouped.values()];
+      });
+      if (waves.every(round => round.length <= capacity &&
+        new Set(round.flatMap(game => game.resources)).size === round.reduce((sum,game) => sum+game.resources.length,0))) return waves;
+    }
     return playOrder(phasesInOrder,capacity);
   }
 

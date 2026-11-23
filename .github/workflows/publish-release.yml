@@ -23,7 +23,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify fixtures and saved results
-        run: node --test tests/fixtures.test.cjs
+        run: node --test tests/*.test.cjs
       - name: Publish tag and release for this commit
         run: node .github/publish-release.cjs
         env:
