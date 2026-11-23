@@ -73,6 +73,7 @@ const FixtureView = (() => {
       }
       TeamFixtures.resolve(bracket,records);
       if (records.size !== picks.length) invalid();
+      if (schedule.order !== undefined) FixtureArchive.validate(state,schedule.order);
       return;
     }
     if (picks.length || !integer(schedule.sets.length,1,state.teams.length*2)) invalid();
@@ -95,6 +96,7 @@ const FixtureView = (() => {
       }));
     }
     if (records.size) invalid();
+    if (schedule.order !== undefined) FixtureArchive.validate(state,schedule.order);
   }
   function init(get, el, teamCards, readTeams, editing, memberEditor) {
     let teams = [], assignments = [], bracket = null, diagrams = [], leagueCards = [], rankLines = [];
@@ -401,11 +403,15 @@ const FixtureView = (() => {
     function showOrder(labelGame) {
       if (!playRounds.length) return;
       const order = el("details","fixture-play-order");
-      order.append(el("summary","","경기 진행 순서 · "+playRounds.length+"라운드"));
+      order.append(el("summary","","경기 진행 순서 · "+(playRounds.at(-1).number ?? playRounds.length)+"라운드"));
       const note = schedule.options.capacity ? "라운드마다 최대 "+schedule.options.capacity+"경기" : "동시 경기 수 제한 없음";
-      order.append(el("p","small",note+" · 같은 라운드의 경기만 동시에 진행하세요. 참가 팀 수와 동시 경기 수를 고려해 팀별 출전 간격을 고르게 배정합니다."));
+      order.append(el("p","small",note+" · 같은 라운드의 경기만 동시에 진행하세요. 저장한 경기 순서와 라운드는 불러온 뒤에도 유지됩니다."));
       const list = el("ol");
-      for (const round of playRounds) list.append(el("li","",round.map(labelGame).join(" / ")));
+      for (const [index,round] of playRounds.entries()) {
+        const item = el("li","",round.length ? round.map(labelGame).join(" / ") : round.note || "경기 없음 · 저장된 라운드");
+        item.value = round.number ?? index+1;
+        list.append(item);
+      }
       order.append(list);
       rows.prepend(order);
       return order;
@@ -662,25 +668,38 @@ const FixtureView = (() => {
       shared = TeamFixtures.sharedPlayers(teams);
       classes = TeamFixtures.teamClasses(teams);
       const capacity = schedule.options.capacity ?? Infinity;
+      const archiveState = {teams,individual,schedule,picks:[...picks]};
       if (schedule.family === "knockout") {
         bracket = TeamFixtures.tournament(schedule.drawOrder ?? teams.map((_,index) => index),schedule.mode === "placement");
-        playRounds = TeamFixtures.tournamentOrder(bracket,shared,capacity,classes);
-        playRounds.forEach((round,index) => round.forEach(({id}) => roundOfMatch.set(id,index+1)));
+        if (schedule.order) playRounds = FixtureArchive.materialize(archiveState);
+        else {
+          playRounds = TeamFixtures.tournamentOrder(bracket,shared,capacity,classes);
+          schedule.order = FixtureArchive.capture(playRounds);
+        }
+        playRounds.forEach((round,index) => round.forEach(({id}) => roundOfMatch.set(id,round.number ?? index+1)));
         renderBracket();
       } else {
         leagueCards = schedule.sets.map(set => ({
           ...set,rounds:TeamFixtures.league(set.ids,set.limit ?? Infinity)
         }));
-        playRounds = TeamFixtures.leagueOrder(leagueCards,shared,capacity,classes);
+        let ordered;
+        if (schedule.order) ordered = FixtureArchive.materialize(archiveState);
+        else {
+          ordered = TeamFixtures.leagueOrder(leagueCards,shared,capacity,classes);
+          schedule.order = FixtureArchive.capture(ordered);
+        }
+        playRounds = schedule.order.perCard ? [] : ordered;
         for (const card of leagueCards) card.playRounds = [];
-        for (const [index,round] of playRounds.entries()) {
+        for (const [index,round] of ordered.entries()) {
           const gamesByCard = new Map();
           for (const game of round) {
             if (!gamesByCard.has(game.cardIndex)) gamesByCard.set(game.cardIndex,[]);
             gamesByCard.get(game.cardIndex).push(game);
           }
+          for (const entry of round.idle ?? []) if (!gamesByCard.has(entry.card)) gamesByCard.set(entry.card,[]);
           for (const [cardIndex,games] of gamesByCard) {
-            leagueCards[cardIndex].playRounds.push({number:index+1,games,idle:[]});
+            const idle = (round.idle ?? []).filter(entry => entry.card === cardIndex).map(entry => entry.team);
+            leagueCards[cardIndex].playRounds.push({number:round.number ?? index+1,games,idle});
           }
         }
         renderLeague();
@@ -763,7 +782,10 @@ const FixtureView = (() => {
     }
     function restore() {
       try {
-        loadSnapshot(JSON.parse(localStorage.getItem(storageKey)));
+        const saved = JSON.parse(localStorage.getItem(storageKey));
+        const freeze = saved?.schedule && saved.schedule.order === undefined;
+        loadSnapshot(saved);
+        if (freeze) persist();
       } catch {
         teams = []; individual = false; assignments = []; resetSchedule(); renderTeams();
         status("저장된 대진표를 읽을 수 없습니다. 초기화한 뒤 다시 만들어 주세요.");
@@ -798,6 +820,9 @@ const FixtureView = (() => {
           for (const team of idle) addMatch(card.title,number,teamName(team),"",null,"쉬는 팀");
         }
       }
+      for (const [index,round] of playRounds.entries()) {
+        if (!round.length) addMatch("경기 진행 순서",round.number ?? index+1,"","",null,round.note || "경기 없음 · 저장된 라운드");
+      }
       return matches;
     }
     get("save-fixtures-excel").addEventListener("click", () => {
@@ -813,7 +838,7 @@ const FixtureView = (() => {
       const previous = snapshot();
       try {
         loadSnapshot(state);
-        if (persist()) status("엑셀에서 "+entrantCount()+(schedule ? "의 대진표와 경기 결과" : "의 참가 명단")+"를 불러왔습니다.");
+        if (persist()) status("엑셀에서 "+entrantCount()+(schedule ? "의 대진표·경기 순서와 결과" : "의 참가 명단")+"를 불러왔습니다.");
       } catch {
         loadSnapshot(previous);
         status("엑셀의 대진편성을 불러올 수 없습니다. 현재 대진편성은 유지됩니다.");
@@ -856,7 +881,7 @@ const FixtureView = (() => {
             [...picks].filter(([,result]) => result.scores).sort(([a],[b]) => a-b).map(([id,result]) =>
               ({text:id+"경기 · "+teamName(result.left)+" vs "+teamName(result.right)+" · "+scoreSummary(result,true)}))}] : []),
           ...(playRounds.length ? [{title:"경기 진행 순서",lines:playRounds.map((round,index) =>
-            ({text:(index+1)+"라운드 · "+round.map(({id}) => id+"경기").join(" / ")}))}] : [])
+            ({text:(round.number ?? index+1)+"라운드 · "+(round.length ? round.map(({id}) => id+"경기").join(" / ") : round.note || "경기 없음 · 저장된 라운드")}))}] : [])
         ] :
           leagueCards.map((card,cardIndex) => ({
             title:card.title,

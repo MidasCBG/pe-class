@@ -219,7 +219,8 @@ const TeamExcel = (() => {
       {name:"대진표",widths:[29,14,21,21,21,12,49,21],rows:matches},
       {name:"복원 안내",widths:[100],rows:[
         ["체육 교실 → 대진편성 → 엑셀 불러오기에서 이 파일을 선택하세요."],
-        ["저장 당시의 참가팀, 대진 및 경기 결과를 복원합니다. 엑셀에서 보이는 시트를 편집해도 복원 내용은 바뀌지 않습니다."],
+        ["저장 당시의 참가팀, 경기 순서·라운드와 경기 결과를 복원합니다. 새 배정 로직은 대진표를 새로 만들 때 적용됩니다."],
+        ["새 파일은 복원 데이터에 경기 순서를 함께 저장합니다. 예전 파일은 대진표 시트에 기록된 순서와 라운드를 읽습니다."],
         ["참가자 이름이 포함되어 있습니다. 필요한 기기에만 파일을 옮겨 주세요."]
       ]},
       {name:snapshotSheet,hidden:true,rows:[[snapshotMarker],...chunks.map((chunk,index) => [index+1,chunk])]}
@@ -230,8 +231,14 @@ const TeamExcel = (() => {
     if (marker !== snapshotMarker || !chunks.length || chunks.some(([index,chunk],i) => index !== String(i+1) || !chunk)) {
       throw new Error("대진 복원 데이터가 없거나 손상되었습니다.");
     }
-    try { return JSON.parse(chunks.map(([,chunk]) => chunk).join("")); }
+    let state;
+    try { state = JSON.parse(chunks.map(([,chunk]) => chunk).join("")); }
     catch { throw new Error("대진 복원 데이터가 손상되었습니다."); }
+    if (state?.schedule && state.schedule.order === undefined) {
+      const matches = await readSheet(file,"대진표",8,110001);
+      state.schedule.order = FixtureArchive.fromWorksheet(state,matches);
+    }
+    return state;
   }
   function download(blob,filename) {
     const url = URL.createObjectURL(blob), link = document.createElement("a");

@@ -201,6 +201,7 @@ function app(storage = new Map(),seed = 31) {
     localStorage:{getItem:key => storage.get(key) ?? null,setItem:(key,value) => storage.set(key,value),removeItem:key => storage.delete(key)},
     Option:class extends Element { constructor(label,value) { super("option","",label); this.value = value; } }});
   const fixtures = load(context,"teams-fixtures.js","TeamFixtures");
+  load(context,"teams-fixtures-archive.js","FixtureArchive");
   load(context,"teams-bracket.js","TeamBracket");
   load(context,"teams-excel.js","TeamExcel");
   let downloaded;
@@ -311,4 +312,58 @@ test("legacy schedules without a drawOrder still restore",async () => {
   const b = app(a.storage);
   assert.ok(b.get("fixture-schedule").querySelector(".match-side"));
   assert.doesNotMatch(b.get("fixture-status").textContent,/읽을 수 없습니다/);
+});
+test("real legacy workbook import preserves the old timetable through UI reload, score views and re-export",async () => {
+  for (const family of ["league","knockout"]) {
+    const a = app(); await a.get("import-teams").click();
+    const trimmed = a.state(); trimmed.teams = trimmed.teams.slice(0,6);
+    a.storage.set(storageKey,JSON.stringify(trimmed)); a.restore();
+    a.get("fixture-family").value = family; await a.get("fixture-family").emit("change");
+    a.get("parallel-games").value = "3"; await a.get("make-fixtures").click();
+    await a.get("fixture-schedule").querySelector(".match-side").click();
+    const saved = a.state(); delete saved.schedule.order;
+    const rows = [["구분","라운드","팀 A","팀 B","승리 팀","세트 결과 (A:B)","점수 (A:B)","비고"]];
+    const name = team => (team+1)+"팀";
+    let finalRound = 1;
+    if (family === "league") {
+      for (const [card,set] of saved.schedule.sets.entries()) {
+        a.fixtures.league(set.ids,set.limit).forEach((round,index) => {
+          const number = index*2+1; finalRound = Math.max(finalRound,number);
+          round.games.forEach(([left,right],game) => {
+            const result = new Map(saved.leaguePicks).get([card,index,game].join(":"));
+            rows.push([set.title,number,name(left),name(right),result ? name(result.winner) : "","","",""]);
+          });
+        });
+      }
+    } else {
+      const bracket = a.fixtures.tournament(saved.schedule.drawOrder,false), {teamOf} = a.fixtures.resolve(bracket,new Map(saved.picks));
+      const label = ref => teamOf(ref) === undefined ? ref.match+"경기 "+(ref.outcome === "winner" ? "승자" : "패자") : name(teamOf(ref));
+      for (const stage of bracket.stages) {
+        const number = stage.depth*2-1; finalRound = Math.max(finalRound,number);
+        for (const game of stage.matches) rows.push([stage.first+"~"+stage.last+"위",number,label(game.a),label(game.b),"","","",game.id+"경기"]);
+        for (const bye of stage.idle) rows.push([stage.first+"~"+stage.last+"위",stage.depth,label(bye),"","","","","부전승"]);
+      }
+    }
+    for (let round = 2; round < finalRound; round += 2) rows.push(["경기 진행 순서",round,"","","","","","휴식 · 다음 경기 전 쉬는 라운드"]);
+    const legacyFile = Object.assign(a.context.TeamExcel.fixtureResults(saved,rows),{name:"예전_대진표.xlsx"});
+    const b = app(); b.context.DOMParser = require("./xml-dom.cjs");
+    b.fixtures.leagueOrder = b.fixtures.tournamentOrder = () => { throw new Error("Import must not call the new scheduler"); };
+    const expected = plain(b.context.FixtureArchive.fromWorksheet(saved,rows));
+    b.get("fixtures-excel-file").files = [legacyFile]; await b.get("fixtures-excel-file").emit("change");
+    assert.deepEqual(b.state()?.schedule?.order,expected,b.get("fixture-status").textContent);
+    assert.deepEqual(b.state().picks,saved.picks); assert.deepEqual(b.state().leaguePicks,saved.leaguePicks);
+    assert.deepEqual(b.get("fixture-schedule").querySelector(".fixture-play-order").querySelector("ol").children.map(item => item.value),expected.rounds.map(round => round.number));
+    const archived = b.state();
+    b.get("fixture-result-mode").value = "score"; await b.get("fixture-result-mode").emit("change");
+    b.restore(); assert.deepEqual(b.state().schedule.order,expected);
+    await b.get("save-fixtures-excel").click();
+    const resaved = Object.assign(b.downloaded(),{name:"다시_저장.xlsx"});
+    const restored = await b.context.TeamExcel.readFixtureResults(resaved);
+    assert.deepEqual(plain(restored.schedule.order),expected);
+    const incomplete = Object.assign(a.context.TeamExcel.fixtureResults(saved,rows.filter((_,index) => index !== 1)),{name:"누락.xlsx"});
+    const before = b.state();
+    b.get("fixtures-excel-file").files = [incomplete]; await b.get("fixtures-excel-file").emit("change");
+    assert.deepEqual(b.state(),before);
+    assert.match(b.get("fixture-status").textContent,/경기 순서를 복원할 수 없습니다/);
+  }
 });
