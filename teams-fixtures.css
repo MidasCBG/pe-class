@@ -73,6 +73,10 @@
 .league-standings{width:calc(100% - 24px);margin:0 12px 10px;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .league-standings th,.league-standings td{padding:4px;text-align:center;border-bottom:1px solid #edf0f4;font-size:14px;position:static;overflow-wrap:anywhere}
 .league-standings thead{background:#f1f2f8;color:#353961}
+.league-standings thead th:first-child{width:44%}
+.league-standings .standings-team{padding:6px}
+.standings-team-name,.standings-team-members{display:block}
+.standings-team-members{margin-top:2px;color:#52665f;font-size:12px;line-height:1.45;font-weight:500;white-space:normal;overflow-wrap:anywhere}
 .league-rounds{padding:0 12px 12px;display:grid;gap:8px}
 .league-round{border:1px solid #e4e7ef;border-radius:8px;overflow:hidden}
 .schedule-round{margin:0;background:#f1f2f8;color:#353961;font-size:14px;padding:6px 9px}

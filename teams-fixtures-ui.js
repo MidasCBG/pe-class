@@ -113,6 +113,7 @@ const FixtureView = (() => {
       return student ? student.class+"반 "+student.number+"번 "+student.name : (id+1)+"번 참가 자리 · 공석";
     };
     const memberNames = id => individual ? "" : teams[id].map(student => student.name).join(", ");
+    const teamWithMembers = id => individual ? teamName(id) : teamName(id)+" ("+(memberNames(id) || "공석")+")";
     const roundTeamName = id => !individual && classes[id] ? classes[id]+"반 "+teamName(id) : teamName(id);
     const entrantCount = () => individual ? teams.filter(team => team.length).length+"명" : teams.length+"팀";
     function matchSide(label, members) {
@@ -424,7 +425,7 @@ const FixtureView = (() => {
         for (const team of card.ids) participants.append(el("li","",teamName(team)));
         const table = el("table","league-standings");
         const head = el("thead"), headings = el("tr");
-        for (const label of ["팀","승","패","승률"]) {
+        for (const label of [individual ? "참가자" : "팀 · 구성원","승","패","승률"]) {
           const cell = el("th","",label); cell.scope = "col"; headings.append(cell);
         }
         head.append(headings);
@@ -432,8 +433,10 @@ const FixtureView = (() => {
         table.append(head,body);
         function refreshStandings() {
           body.replaceChildren(...standings(card,cardIndex).map(({team,wins,losses,rate}) => {
-            const row = el("tr"), label = el("th","",teamName(team));
+            const row = el("tr"), label = el("th","standings-team");
             label.scope = "row";
+            label.append(el("span","standings-team-name",teamName(team)));
+            if (!individual) label.append(el("span","standings-team-members",memberNames(team) || "공석"));
             row.append(label,el("td","",wins),el("td","",losses),el("td","",rate));
             return row;
           }));
@@ -859,13 +862,12 @@ const FixtureView = (() => {
           [...(playRounds.some(round => !round.length) ? [{title:"휴식 라운드",lines:playRounds.flatMap((round,index) =>
             round.length ? [] : [{text:(index+1)+"라운드 · 다음 경기 전 휴식"}])}] : []),...leagueCards.map((card,cardIndex) => ({
             title:card.title,
-            lines:[...standings(card,cardIndex).map(({team,wins,losses,rate}) => ({text:teamName(team)+" · "+wins+"승 "+losses+"패 · "+rate})),...displayLeagueRounds(card,cardIndex).flatMap(round => [
+            lines:[...standings(card,cardIndex).map(({team,wins,losses,rate}) => ({text:teamWithMembers(team)+" · "+wins+"승 "+losses+"패 · "+rate})),...displayLeagueRounds(card,cardIndex).flatMap(round => [
               {text:round.number+"라운드",heading:true},
               ...round.games.map(({a,b,key}) => {
                 const result = leaguePicks.get(key);
                 const winner = result?.winner;
-                const nameWithMembers = team => individual ? teamName(team) : teamName(team)+" ("+memberNames(team)+")";
-                return {text:nameWithMembers(a)+" vs "+nameWithMembers(b)+(winner === undefined ? "" : " · "+teamName(winner)+" 승")+
+                return {text:teamWithMembers(a)+" vs "+teamWithMembers(b)+(winner === undefined ? "" : " · "+teamName(winner)+" 승")+
                   (result?.scores ? " · "+scoreSummary(result,true) : "")+
                   (samePlayerOnBothTeams(a,b) ? " · 출전 팀 확인" : "")};
               }),
