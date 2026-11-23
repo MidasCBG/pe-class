@@ -1,0 +1,269 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const root = path.resolve(__dirname,"..");
+const plain = value => JSON.parse(JSON.stringify(value));
+const ids = n => Array.from({length:n},(_,i) => i);
+function load(context,file,name) {
+  vm.runInContext(fs.readFileSync(path.join(root,file),"utf8")+"\nglobalThis."+name+"="+name+";",context);
+  return context[name];
+}
+function engine(seed = 12345) {
+  const math = Object.create(Math);
+  math.random = () => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0)/2**32);
+  return load(vm.createContext({Math:math}),"teams-fixtures.js","TeamFixtures");
+}
+const TF = engine();
+function checkRounds(rounds,capacity,expected) {
+  assert.equal(rounds.flat().length,expected);
+  assert.equal(new Set(rounds.flat().map(game => game.key ?? game.id)).size,expected);
+  let previous = new Set();
+  const matchRound = new Map();
+  rounds.forEach((round,index) => {
+    assert.ok(round.length <= capacity);
+    const occupied = new Set();
+    for (const game of round) {
+      for (const resource of new Set(game.resources)) {
+        assert.ok(!occupied.has(resource),"concurrent resource: "+resource);
+        assert.ok(!previous.has(resource),"consecutive resource: "+resource);
+        occupied.add(resource);
+      }
+      for (const dep of game.dependsOn ?? []) assert.ok(matchRound.get(dep) < index-1);
+      if (game.id !== undefined) matchRound.set(game.id,index);
+    }
+    previous = occupied;
+  });
+}
+function firstCoverage(rounds,n) {
+  const seen = new Set();
+  return rounds.findIndex(round => {
+    round.forEach(game => game.teams.forEach(team => seen.add(team)));
+    return seen.size === n;
+  })+1;
+}
+test("19 teams / 3 courts: everyone starts within four rounds, without consecutive games",() => {
+  const teams = ids(19),cards = [{title:"full",ids:teams,rounds:TF.league(teams)}];
+  const rounds = TF.leagueOrder(cards,teams.map(() => []),3,teams.map(i => String(i%6+1)));
+  checkRounds(rounds,3,171);
+  assert.equal(firstCoverage(rounds,19),4);
+  assert.equal(rounds.length,57);
+});
+test("six classes rotate for every capacity, including the three-court example",() => {
+  const teams = ids(24),classes = teams.map(i => String(Math.floor(i/4)+1));
+  const cards = ids(6).map(i => {
+    const group = teams.slice(i*4,i*4+4);
+    return {title:"class "+i,ids:group,rounds:TF.league(group)};
+  });
+  for (const capacity of [1,2,3,4,5,6]) {
+    const rounds = TF.leagueOrder(cards,teams.map(() => []),capacity,classes);
+    checkRounds(rounds,capacity,36);
+    const opening = rounds.slice(0,Math.ceil(6/capacity));
+    assert.equal(new Set(opening.flat().flatMap(game => game.classes)).size,6);
+    assert.equal(firstCoverage(rounds,24),Math.ceil(12/capacity));
+    if (capacity === 3) {
+      const first = new Set(rounds[0].flatMap(game => game.classes));
+      const second = new Set(rounds[1].flatMap(game => game.classes));
+      assert.equal(first.size,3); assert.equal(second.size,3);
+      assert.ok([...second].every(cls => !first.has(cls)));
+    }
+  }
+});
+test("full, partial, grouped and split leagues keep all games and enforce student/team rest",() => {
+  for (const capacity of [1,2,3,5,Infinity]) for (const mode of ["full","partial","groups","split"]) {
+    const teams = ids(18),classes = teams.map(i => String(i%6+1));
+    const shared = teams.map(i => i === 0 || i === 5 ? ["1:1"] : i === 8 || i === 17 ? ["2:2"] : []);
+    const card = (members,phase = 1,limit) => ({title:mode,ids:members,phase,rounds:TF.league(members,limit)});
+    const cards = mode === "full" ? [card(teams)] : mode === "partial" ? [card(teams,1,2)] :
+      mode === "groups" ? [card(teams.slice(0,7)),card(teams.slice(7))] :
+      [card(teams,1),card(teams.slice(0,9),2),card(teams.slice(9),2)];
+    const rounds = TF.leagueOrder(cards,shared,capacity,classes);
+    checkRounds(rounds,capacity,cards.flatMap(c => c.rounds.flatMap(r => r.games)).length);
+    if (mode === "split") {
+      const firstSecond = rounds.findIndex(round => round.some(game => cards[game.cardIndex].phase === 2));
+      assert.ok(rounds.slice(firstSecond).flat().every(game => cards[game.cardIndex].phase === 2));
+    }
+  }
+});
+test("full leagues cover everyone early across team counts, orders and capacities",() => {
+  const random = engine(7654);
+  for (let n = 2; n <= 30; n++) for (const capacity of [1,2,3,4,7]) {
+    const teams = random.shuffle(ids(n)),cards = [{title:"full",ids:teams,rounds:TF.league(teams)}];
+    const rounds = TF.leagueOrder(cards,ids(n).map(() => []),capacity,ids(n).map(i => String(i%6+1)));
+    checkRounds(rounds,capacity,n*(n-1)/2);
+    const minimum = n%2 ? Math.max(3,Math.ceil(n/(capacity*2))) : Math.ceil(n/(capacity*2));
+    assert.equal(firstCoverage(rounds,n),minimum,"first coverage for "+n+" / "+capacity);
+  }
+});
+test("both knockout modes respect dependencies and shared-player rest, even with byes",() => {
+  for (const n of [2,3,5,8,19,24]) for (const placement of [false,true]) for (const capacity of [1,3,Infinity]) {
+    const bracket = TF.tournament(TF.shuffle(ids(n)),placement);
+    const shared = ids(n).map(i => i === 0 || i === n-1 ? ["1:1"] : []);
+    const rounds = TF.tournamentOrder(bracket,shared,capacity,ids(n).map(i => String(i%6+1)));
+    checkRounds(rounds,capacity,bracket.matches.length);
+  }
+});
+function opening(order,family) {
+  const games = family === "league" ? TF.league(order,1)[0].games :
+    TF.tournament(order,false).stages[0].matches.map(({a,b}) => [a.team,b.team]);
+  return games.map(pair => [...pair].sort((a,b) => a-b).join(":")).sort().join("|");
+}
+test("new draws change opening pairs; re-rendering a saved draw is deterministic",() => {
+  for (const family of ["league","knockout"]) for (const n of [3,4,5,8,19,24]) {
+    let last = ids(n);
+    for (let run = 0; run < 20; run++) {
+      const next = TF.freshOrder(ids(n),last,family);
+      assert.notEqual(opening(next,family),opening(last,family));
+      const draw = JSON.parse(JSON.stringify(next));
+      assert.deepEqual(plain(TF.league(draw)),plain(TF.league(next)));
+      last = next;
+    }
+  }
+  assert.equal(TF.league(TF.freshOrder([0,1],[0,1]))[0].games.length,1);
+});
+
+// Minimal DOM/event model for exercising the real initialization, storage,
+// reset, result-entry and workbook-import handlers without a browser dependency.
+class Element {
+  constructor(tag = "div",className = "",text = "") {
+    this.tagName = tag; this.className = className; this.textContent = text;
+    this.children = []; this.events = new Map(); this.attributes = {}; this.dataset = {};
+    this.style = {setProperty(){}}; this.classList = {add(){},remove(){}};
+    this.value = ""; this.validity = {valid:true}; this.scrollTop = 0; this.open = false;
+  }
+  append(...nodes) {
+    for (const node of nodes) { node.remove?.(); node.parentElement = this; this.children.push(node); }
+  }
+  prepend(node) { node.remove?.(); node.parentElement = this; this.children.unshift(node); }
+  after(node) { const list = this.parentElement.children; node.parentElement = this.parentElement; list.splice(list.indexOf(this)+1,0,node); }
+  remove() { if (this.parentElement) this.parentElement.children = this.parentElement.children.filter(node => node !== this); }
+  replaceChildren(...nodes) {
+    this.children.forEach(node => { node.parentElement = undefined; }); this.children = []; this.append(...nodes);
+    if (nodes[0]?.tagName === "option") this.value = String(nodes[0].value);
+  }
+  setAttribute(name,value) { this.attributes[name] = String(value); }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  addEventListener(name,handler) { if (!this.events.has(name)) this.events.set(name,[]); this.events.get(name).push(handler); }
+  async emit(name) { for (const handler of this.events.get(name) ?? []) await handler({preventDefault(){}}); }
+  click() { return this.emit("click"); }
+  showModal() { this.open = true; }
+  close() { this.open = false; }
+  focus() {}
+  add(option) { this.append(option); }
+  get selectedOptions() { return this.children.filter(node => String(node.value) === this.value); }
+  querySelectorAll(selector) {
+    const matches = node => selector.startsWith(".") ? node.className.split(" ").includes(selector.slice(1)) : node.tagName === selector;
+    return this.children.flatMap(node => [...(matches(node) ? [node] : []),...node.querySelectorAll(selector)]);
+  }
+  querySelector(selector) { return this.querySelectorAll(selector)[0]; }
+}
+const storageKey = "pe-class.fixtures.v1";
+function app(storage = new Map(),seed = 31) {
+  const elements = new Map(),events = new Map();
+  const get = id => { if (!elements.has(id)) elements.set(id,new Element()); return elements.get(id); };
+  new Element().append(get("fixture-schedule"));
+  const defaults = {"fixture-family":"league","fixture-result-mode":"winner","fixture-score-format":"points",
+    "fixture-set-limit":"3","partial-rounds":"2","fixture-group-count":"2","fixture-assignment":"random"};
+  Object.entries(defaults).forEach(([id,value]) => { get(id).value = value; });
+  const math = Object.create(Math);
+  math.random = () => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0)/2**32);
+  const window = {parent:{location:{hash:"#fixtures"},document:{getElementById:get}}};
+  const context = vm.createContext({Math:math,Blob,TextEncoder,TextDecoder,window,
+    document:{querySelector:() => new Element(),createElementNS:(_,tag) => new Element(tag)},
+    addEventListener:(name,handler) => events.set(name,handler),
+    localStorage:{getItem:key => storage.get(key) ?? null,setItem:(key,value) => storage.set(key,value),removeItem:key => storage.delete(key)},
+    Option:class extends Element { constructor(label,value) { super("option","",label); this.value = value; } }});
+  const fixtures = load(context,"teams-fixtures.js","TeamFixtures");
+  load(context,"teams-bracket.js","TeamBracket");
+  load(context,"teams-excel.js","TeamExcel");
+  let downloaded;
+  context.TeamExcel.download = blob => { downloaded = blob; };
+  const view = load(context,"teams-fixtures-ui.js","FixtureView");
+  const roster = ids(19).map(i => [{class:String(i%6+1),number:i+1,name:"학생"+(i+1),gender:"남"}]);
+  view.init(get,(...args) => new Element(...args),() => [],() => ({teams:roster,individual:false,targetSize:1}),() => false,{});
+  return {get,context,fixtures,storage,state:() => JSON.parse(storage.get(storageKey)),
+    downloaded:() => downloaded,restore:() => events.get("storage")({key:storageKey})};
+}
+test("reset clears persisted schedule/results; regeneration draws anew and survives reload",async () => {
+  for (const family of ["league","knockout"]) {
+    const a = app(); await a.get("import-teams").click();
+    a.get("fixture-family").value = family; await a.get("fixture-family").emit("change");
+    a.get("parallel-games").value = "3";
+    await a.get("make-fixtures").click();
+    const original = a.state(); assert.ok(original.schedule,a.get("fixture-status").textContent);
+    const button = a.get("fixture-schedule").querySelector(".match-side");
+    await button.click();
+    assert.equal(a.state()[family === "league" ? "leaguePicks" : "picks"].length,1);
+    await a.get("reset-fixtures").click(); await a.get("confirm-fixture-reset").click();
+    assert.equal(a.state().schedule,null); assert.deepEqual(a.state().picks,[]); assert.deepEqual(a.state().leaguePicks,[]);
+    assert.equal(a.get("fixture-schedule").querySelector(".match-side"),undefined);
+    const reopened = app(a.storage);
+    assert.equal(reopened.get("fixture-schedule").querySelector(".match-side"),undefined);
+    reopened.get("fixture-family").value = family; await reopened.get("fixture-family").emit("change");
+    reopened.get("parallel-games").value = "3"; await reopened.get("make-fixtures").click();
+    const next = reopened.state();
+    assert.notEqual(opening(next.schedule.drawOrder,family),opening(original.schedule.drawOrder,family));
+    assert.deepEqual(next.picks,[]); assert.deepEqual(next.leaguePicks,[]);
+    const again = app(reopened.storage);
+    assert.deepEqual(again.state(),next);
+    assert.equal(again.get("fixture-schedule").querySelectorAll(".match-side").length,
+      reopened.get("fixture-schedule").querySelectorAll(".match-side").length);
+  }
+});
+async function snapshotFromExcel(blob) {
+  const buffer = Buffer.from(await blob.arrayBuffer());
+  let offset = 0;
+  while (buffer.readUInt32LE(offset) === 0x04034b50) {
+    const size = buffer.readUInt32LE(offset+18),nameSize = buffer.readUInt16LE(offset+26),extra = buffer.readUInt16LE(offset+28);
+    const name = buffer.subarray(offset+30,offset+30+nameSize).toString();
+    const start = offset+30+nameSize+extra;
+    if (name === "xl/worksheets/sheet4.xml") {
+      const xml = buffer.subarray(start,start+size).toString();
+      const texts = [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map(match => match[1]);
+      const json = texts.slice(1).join("").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&");
+      return JSON.parse(json);
+    }
+    offset = start+size;
+  }
+  throw new Error("No saved snapshot sheet");
+}
+test("Excel retains the randomized draw, winners and set scores and imports without redrawing",async () => {
+  for (const family of ["league","knockout"]) {
+    const a = app(); await a.get("import-teams").click();
+    a.get("fixture-family").value = family; await a.get("fixture-family").emit("change");
+    a.get("parallel-games").value = "3"; await a.get("make-fixtures").click();
+    const state = a.state();
+    const result = {winner:0,scores:[[21,18],[18,21],[21,16]],setWins:[2,1]};
+    if (family === "league") {
+      const [left] = a.fixtures.league(state.schedule.sets[0].ids)[0].games[0];
+      state.leaguePicks = [["0:0:0",{...result,winner:left}]];
+    } else {
+      const {id,a:left,b:right} = a.fixtures.tournament(state.schedule.drawOrder,false).matches[0];
+      state.picks = [[id,{...result,winner:left.team,left:left.team,right:right.team}]];
+    }
+    a.storage.set(storageKey,JSON.stringify(state)); a.restore();
+    await a.get("save-fixtures-excel").click();
+    const restored = await snapshotFromExcel(a.downloaded());
+    assert.deepEqual(restored,state);
+    const b = app();
+    // The unchanged XLSX parser is outside this UI regression test's DOM model.
+    b.context.TeamExcel.readFixtureResults = async () => restored;
+    b.get("fixtures-excel-file").files = [a.downloaded()]; await b.get("fixtures-excel-file").emit("change");
+    assert.deepEqual(b.state(),state,b.get("fixture-status").textContent);
+    const malformed = plain(restored); malformed.schedule.drawOrder[0] = malformed.schedule.drawOrder[1];
+    b.context.TeamExcel.readFixtureResults = async () => malformed;
+    await b.get("fixtures-excel-file").emit("change");
+    assert.deepEqual(b.state(),state);
+    assert.match(b.get("fixture-status").textContent,/복원할 수 없습니다/);
+  }
+});
+test("legacy schedules without a drawOrder still restore",async () => {
+  const a = app(); await a.get("import-teams").click(); await a.get("make-fixtures").click();
+  const legacy = a.state(); delete legacy.schedule.drawOrder; delete legacy.lastDrawOrder;
+  a.storage.set(storageKey,JSON.stringify(legacy));
+  const b = app(a.storage);
+  assert.ok(b.get("fixture-schedule").querySelector(".match-side"));
+  assert.doesNotMatch(b.get("fixture-status").textContent,/읽을 수 없습니다/);
+});

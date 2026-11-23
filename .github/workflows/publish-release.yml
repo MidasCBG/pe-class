@@ -1,0 +1,30 @@
+name: Publish requested release
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/release.json]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-requested-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the uploaded commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify fixtures and saved results
+        run: node --test tests/fixtures.test.cjs
+      - name: Publish tag and release for this commit
+        run: node .github/publish-release.cjs
+        env:
+          GH_TOKEN: ${{ github.token }}

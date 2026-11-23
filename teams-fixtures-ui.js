@@ -31,6 +31,9 @@ const FixtureView = (() => {
     }
     const {schedule,picks,leaguePicks} = state;
     const teamId = id => integer(id,0,state.teams.length-1);
+    const validOrder = order => Array.isArray(order) && order.length === state.teams.length &&
+      new Set(order).size === order.length && order.every(teamId);
+    if (state.lastDrawOrder !== undefined && !validOrder(state.lastDrawOrder)) invalid();
     if (!Array.isArray(picks) || !Array.isArray(leaguePicks)) invalid();
     if (schedule === null) {
       if (picks.length || leaguePicks.length) invalid();
@@ -38,6 +41,7 @@ const FixtureView = (() => {
     }
     if (!schedule || !Object.hasOwn(modes,schedule.family) || !modes[schedule.family].some(([mode]) => mode === schedule.mode) ||
         typeof schedule.name !== "string" || !Array.isArray(schedule.sets) || state.teams.length < 2) invalid();
+    if (schedule.drawOrder !== undefined && !validOrder(schedule.drawOrder)) invalid();
     const options = schedule.options;
     if (!options || (options.capacity !== null && !integer(options.capacity,1,50)) ||
         !Array.isArray(options.assignments) || options.assignments.length > state.teams.length ||
@@ -60,7 +64,7 @@ const FixtureView = (() => {
     }
     if (schedule.family === "knockout") {
       if (leaguePicks.length || schedule.sets.length) invalid();
-      const bracket = TeamFixtures.tournament(state.teams.map((_,i) => i),schedule.mode === "placement");
+      const bracket = TeamFixtures.tournament(schedule.drawOrder ?? state.teams.map((_,i) => i),schedule.mode === "placement");
       const records = new Map(picks);
       if (records.size !== picks.length) invalid();
       for (const [id,result] of records) {
@@ -95,6 +99,7 @@ const FixtureView = (() => {
   function init(get, el, teamCards, readTeams, editing, memberEditor) {
     let teams = [], assignments = [], bracket = null, diagrams = [], leagueCards = [], rankLines = [];
     let picks = new Map(), leaguePicks = new Map(), schedule = null;
+    let lastDrawOrder;
     let shared = [], playRounds = [], roundOfMatch = new Map();
     let classes = [];
     const setup = () => get("fixture-mode").value;
@@ -130,7 +135,7 @@ const FixtureView = (() => {
     const board = rows.parentElement;
     function snapshot() {
       return {
-        version:1,teams,individual,targetSize,schedule,picks:[...picks],leaguePicks:[...leaguePicks],
+        version:1,teams,individual,targetSize,lastDrawOrder,schedule,picks:[...picks],leaguePicks:[...leaguePicks],
         resultSettings:{mode:resultMode.value,format:scoreFormat.value,setLimit:setLimit.value}
       };
     }
@@ -269,6 +274,7 @@ const FixtureView = (() => {
           const removedTeam = next.length !== current.length;
           const reset = resetNeeded(next);
           teams = next;
+          if (removedTeam) lastDrawOrder = undefined;
           if (removedTeam) assignments.splice(teamIndex,1);
           if (reset) resetSchedule();
           else if (schedule) renderSchedule();
@@ -279,6 +285,7 @@ const FixtureView = (() => {
     }
     function clear() {
       teams = []; individual = false; targetSize = 1; assignments = [];
+      lastDrawOrder = undefined;
       get("parallel-games").value = "";
       for (const id of ["same-class","split-by-class","split-by-gender"]) setPressed(id,false);
       splitMessage("");
@@ -312,7 +319,7 @@ const FixtureView = (() => {
         if (groups.some(group => group.length < 2)) {
           throw new Error((label ? label+"의 " : "")+"각 조에 최소 두 팀을 배정해 주세요.");
         }
-      } else TeamFixtures.shuffle(ids).forEach((id,i) => groups[i % count].push(id));
+      } else ids.forEach((id,i) => groups[i % count].push(id));
       return groups;
     }
     function splitLeagueSets(ids) {
@@ -393,11 +400,14 @@ const FixtureView = (() => {
       const order = el("details","fixture-play-order");
       order.append(el("summary","","경기 진행 순서 · "+playRounds.length+"라운드"));
       const note = schedule.options.capacity ? "라운드마다 최대 "+schedule.options.capacity+"경기" : "동시 경기 수 제한 없음";
-      order.append(el("p","small",note+" · 같은 라운드의 경기만 동시에 진행하세요."));
+      order.append(el("p","small",note+" · 같은 라운드의 경기만 동시에 진행하세요. 팀과 중복 배정 학생은 한 라운드 이상 쉬도록 배정합니다."));
       const list = el("ol");
-      for (const round of playRounds) list.append(el("li","",round.length ? round.map(labelGame).join(" / ") : "휴식 · 중복 배정 학생"));
+      for (const round of playRounds) list.append(el("li","",round.length ? round.map(labelGame).join(" / ") : "휴식 · 다음 경기 전 쉬는 라운드"));
       order.append(list);
       rows.prepend(order);
+      const rests = playRounds.flatMap((round,index) => round.length ? [] : [index+1]);
+      if (rests.length) rows.prepend(el("p","small fixture-rest-note",
+        "휴식 라운드 · "+rests.join(", ")+"라운드에는 연속 출전을 피하기 위해 경기를 진행하지 않습니다."));
       return order;
     }
     function renderLeague() {
@@ -610,6 +620,7 @@ const FixtureView = (() => {
         return;
       }
       teams = incoming; assignments = [];
+      lastDrawOrder = undefined;
       individual = result.individual;
       targetSize = result.targetSize;
       splitMessage("");
@@ -649,31 +660,25 @@ const FixtureView = (() => {
       shared = TeamFixtures.sharedPlayers(teams);
       classes = TeamFixtures.teamClasses(teams);
       const capacity = schedule.options.capacity ?? Infinity;
-      const scheduleRounds = Number.isFinite(capacity) || shared.some(players => players.length) ||
-        new Set(classes.filter(Boolean)).size > 1;
       if (schedule.family === "knockout") {
-        bracket = TeamFixtures.tournament(teams.map((_,index) => index),schedule.mode === "placement");
-        if (scheduleRounds) {
-          playRounds = TeamFixtures.tournamentOrder(bracket,shared,capacity,classes);
-          playRounds.forEach((round,index) => round.forEach(({id}) => roundOfMatch.set(id,index+1)));
-        }
+        bracket = TeamFixtures.tournament(schedule.drawOrder ?? teams.map((_,index) => index),schedule.mode === "placement");
+        playRounds = TeamFixtures.tournamentOrder(bracket,shared,capacity,classes);
+        playRounds.forEach((round,index) => round.forEach(({id}) => roundOfMatch.set(id,index+1)));
         renderBracket();
       } else {
         leagueCards = schedule.sets.map(set => ({
           ...set,rounds:TeamFixtures.league(set.ids,set.limit ?? Infinity)
         }));
-        if (scheduleRounds) {
-          playRounds = TeamFixtures.leagueOrder(leagueCards,shared,capacity,classes);
-          for (const card of leagueCards) card.playRounds = [];
-          for (const [index,round] of playRounds.entries()) {
-            const gamesByCard = new Map();
-            for (const game of round) {
-              if (!gamesByCard.has(game.cardIndex)) gamesByCard.set(game.cardIndex,[]);
-              gamesByCard.get(game.cardIndex).push(game);
-            }
-            for (const [cardIndex,games] of gamesByCard) {
-              leagueCards[cardIndex].playRounds.push({number:index+1,games,idle:[]});
-            }
+        playRounds = TeamFixtures.leagueOrder(leagueCards,shared,capacity,classes);
+        for (const card of leagueCards) card.playRounds = [];
+        for (const [index,round] of playRounds.entries()) {
+          const gamesByCard = new Map();
+          for (const game of round) {
+            if (!gamesByCard.has(game.cardIndex)) gamesByCard.set(game.cardIndex,[]);
+            gamesByCard.get(game.cardIndex).push(game);
+          }
+          for (const [cardIndex,games] of gamesByCard) {
+            leagueCards[cardIndex].playRounds.push({number:index+1,games,idle:[]});
           }
         }
         renderLeague();
@@ -689,14 +694,15 @@ const FixtureView = (() => {
         const input = get("parallel-games");
         if (!input.validity.valid) throw new Error("동시 진행 경기 수를 1~50 사이 정수로 입력하거나 비워 두세요.");
         const capacity = input.value === "" ? null : Number(input.value);
-        const ids = teams.map((_,index) => index);
         const family = get("fixture-family").value;
+        const ids = TeamFixtures.freshOrder(teams.map((_,index) => index),lastDrawOrder,family);
         const next = {family,mode:setup(),name:get("fixture-mode").selectedOptions[0].textContent,
-          sets:family === "league" ? leagueSets(ids) : [],
+          drawOrder:ids,sets:family === "league" ? leagueSets(ids) : [],
           options:{capacity,rounds:get("partial-rounds").value,sameClass:pressed("same-class"),
             splitByClass:pressed("split-by-class"),splitByGender:pressed("split-by-gender"),
             groups:get("fixture-group-count").value,assignment:get("fixture-assignment").value,assignments:[...assignments]}};
         resetSchedule(); schedule = next;
+        lastDrawOrder = ids;
         renderSchedule(); persist();
       } catch (error) { status(error.message); }
     });
@@ -717,6 +723,8 @@ const FixtureView = (() => {
     function loadSnapshot(saved) {
         resetSchedule();
         teams = saved?.version === 1 && Array.isArray(saved.teams) ? saved.teams : [];
+        lastDrawOrder = saved?.lastDrawOrder ?? saved?.schedule?.drawOrder ??
+          (saved?.schedule ? teams.map((_,index) => index) : undefined);
         individual = saved?.individual === true && teams.every(team => team.length <= 1);
         targetSize = individual ? 1 : saved?.targetSize ?? Math.max(1,...teams.map(team => team.length));
         assignments = [];
@@ -785,6 +793,9 @@ const FixtureView = (() => {
           for (const team of idle) addMatch(card.title,number,teamName(team),"",null,"쉬는 팀");
         }
       }
+      for (const [index,round] of playRounds.entries()) {
+        if (!round.length) addMatch("경기 진행 순서",index+1,"","",null,"휴식 · 다음 경기 전 쉬는 라운드");
+      }
       return matches;
     }
     get("save-fixtures-excel").addEventListener("click", () => {
@@ -845,7 +856,8 @@ const FixtureView = (() => {
           ...(playRounds.length ? [{title:"경기 진행 순서",lines:playRounds.map((round,index) =>
             ({text:(index+1)+"라운드 · "+(round.length ? round.map(({id}) => id+"경기").join(" / ") : "휴식")}))}] : [])
         ] :
-          leagueCards.map((card,cardIndex) => ({
+          [...(playRounds.some(round => !round.length) ? [{title:"휴식 라운드",lines:playRounds.flatMap((round,index) =>
+            round.length ? [] : [{text:(index+1)+"라운드 · 다음 경기 전 휴식"}])}] : []),...leagueCards.map((card,cardIndex) => ({
             title:card.title,
             lines:[...standings(card,cardIndex).map(({team,wins,losses,rate}) => ({text:teamName(team)+" · "+wins+"승 "+losses+"패 · "+rate})),...displayLeagueRounds(card,cardIndex).flatMap(round => [
               {text:round.number+"라운드",heading:true},
@@ -859,7 +871,7 @@ const FixtureView = (() => {
               }),
               ...round.idle.map(team => ({text:"쉬는 팀 · "+teamName(team)}))
             ])]
-          }))
+          }))]
       };
     }
     updateModes();

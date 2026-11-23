@@ -9,6 +9,28 @@ const TeamFixtures = (() => {
     return result;
   }
 
+  // Keep the draw in the saved schedule, and avoid repeating its opening pairs.
+  function freshOrder(ids, previous = [], family = "league") {
+    const opening = order => {
+      const pairs = family === "knockout" ?
+        tournament(order,false).stages[0]?.matches.map(({a,b}) => [a.team,b.team]) ?? [] :
+        league(order,1)[0]?.games ?? [];
+      return pairs.map(pair => [...pair].sort((a,b) => a-b).join(":")).sort().join("|");
+    };
+    const sameTeams = previous.length === ids.length && new Set(previous).size === ids.length &&
+      previous.every(id => ids.includes(id));
+    const last = sameTeams ? opening(previous) : null;
+    const order = shuffle(ids);
+    if (ids.length > 2 && opening(order) === last) {
+      for (let i = 1; i < order.length; i++) {
+        [order[0],order[i]] = [order[i],order[0]];
+        if (opening(order) !== last) break;
+        [order[0],order[i]] = [order[i],order[0]];
+      }
+    }
+    return order;
+  }
+
   // The circle method gives each pairing once, with one rotating bye if odd.
   function league(ids, limit = Infinity) {
     if (ids.length < 2) return [];
@@ -104,7 +126,8 @@ const TeamFixtures = (() => {
   }
 
   function playOrder(phases, capacity = Infinity) {
-    const rounds = [], lastClassRound = new Map();
+    const rounds = [], lastClassRound = new Map(), lastMatchRound = new Map();
+    const played = new Map(), lastTeamRound = new Map();
     let previous = new Set();
     for (const phase of phases) {
       const pending = new Set(phase);
@@ -115,25 +138,36 @@ const TeamFixtures = (() => {
       while (pending.size) {
         if ([...remainingByClass.keys()].every(cls => represented.has(cls))) represented.clear();
         const round = [], occupied = new Set(), classCounts = new Map();
-        const available = [...pending].filter(game => game.players.every(player => !previous.has(player)));
+        const available = [...pending].filter(game =>
+          game.resources.every(resource => !previous.has(resource)) &&
+          (game.dependsOn ?? []).every(id => lastMatchRound.get(id) !== rounds.length-1));
         for (let slot = 0; slot < capacity && available.length; slot++) {
-          let bestIndex = -1, bestNewClasses = -1, bestLoad = Infinity, bestRecent = Infinity;
+          let bestIndex = -1, bestScore;
           for (const [index,game] of available.entries()) {
             if (game.resources.some(resource => occupied.has(resource))) continue;
             const newClasses = game.classes.filter(cls => !represented.has(cls)).length;
-            if (newClasses < bestNewClasses) continue;
             const load = game.classes.reduce((sum,cls) => sum+(classCounts.get(cls) ?? 0),0);
             const recent = Math.max(-1,...game.classes.map(cls => lastClassRound.get(cls) ?? -1));
-            if (newClasses === bestNewClasses) {
-              if (load > bestLoad || (load === bestLoad && recent > bestRecent)) continue;
-              if (load === bestLoad && recent === bestRecent && game.players.length <= available[bestIndex].players.length) continue;
-            }
-            bestIndex = index; bestNewClasses = newClasses; bestLoad = load; bestRecent = recent;
+            const counts = game.teams.map(team => played.get(team) ?? 0);
+            // First appearances take priority over repeat games. Then rotate
+            // classes, balance appearances and prefer teams that waited longer.
+            const score = [counts.filter(count => !count).length,newClasses,
+              -Math.max(...counts),-counts.reduce((sum,count) => sum+count,0),-load,
+              -Math.max(-1,...game.teams.map(team => lastTeamRound.get(team) ?? -1)),
+              -recent,game.players.length];
+            const difference = bestScore && score.findIndex((value,i) => value !== bestScore[i]);
+            if (bestScore && (difference === -1 || score[difference] < bestScore[difference])) continue;
+            bestIndex = index; bestScore = score;
           }
           if (bestIndex < 0) break;
           const [game] = available.splice(bestIndex,1);
           pending.delete(game);
           round.push(game);
+          for (const team of game.teams) {
+            played.set(team,(played.get(team) ?? 0)+1);
+            lastTeamRound.set(team,rounds.length);
+          }
+          if (game.id !== undefined) lastMatchRound.set(game.id,rounds.length);
           for (const resource of game.resources) occupied.add(resource);
           for (const cls of game.classes) {
             represented.add(cls);
@@ -143,10 +177,11 @@ const TeamFixtures = (() => {
             else remainingByClass.delete(cls);
           }
         }
-        // If only recently played students remain, leave this round open for rest.
+        // When all remaining games involve a team/student from the previous
+        // round, insert an explicit rest round instead of playing back to back.
         for (const cls of classCounts.keys()) lastClassRound.set(cls,rounds.length);
         rounds.push(round);
-        previous = new Set(round.flatMap(game => game.players));
+        previous = new Set(round.flatMap(game => game.resources));
       }
     }
     return rounds;
@@ -162,7 +197,12 @@ const TeamFixtures = (() => {
         possible.set(id,players);
         const [left,right] = [a,b].map(ref => ref.team === undefined ? knownClass.get(ref.match) : classes[ref.team]);
         if (left && left === right) knownClass.set(id,left);
-        phase.push({id,resources:players,players,classes:[...new Set([left,right].filter(Boolean))]});
+        // Winner and loser are different teams, even before their names are
+        // known. Dependencies enforce rest after their preceding match.
+        const teams = [a,b].map(ref => ref.team ?? "match:"+ref.match+":"+ref.outcome);
+        phase.push({id,teams,resources:[...teams,...players],players,
+          dependsOn:[a,b].filter(ref => ref.match !== undefined).map(ref => ref.match),
+          classes:[...new Set([left,right].filter(Boolean))]});
       }
     }
     return playOrder(phases,capacity);
@@ -177,7 +217,7 @@ const TeamFixtures = (() => {
       for (const [roundIndex,round] of card.rounds.entries()) {
         for (const [gameIndex,[a,b]] of round.games.entries()) {
           const players = [...new Set([...shared[a],...shared[b]])];
-          phase.push({a,b,cardIndex,roundIndex,key:[cardIndex,roundIndex,gameIndex].join(":"),
+          phase.push({a,b,teams:[a,b],cardIndex,roundIndex,key:[cardIndex,roundIndex,gameIndex].join(":"),
             players,resources:[a,b,...players],classes:[...new Set([classes[a],classes[b]].filter(Boolean))]});
         }
       }
@@ -187,5 +227,5 @@ const TeamFixtures = (() => {
     return playOrder(phasesInOrder,capacity);
   }
 
-  return {shuffle,league,tournament,resolve,scoreResult,sharedPlayers,teamClasses,tournamentOrder,leagueOrder};
+  return {shuffle,freshOrder,league,tournament,resolve,scoreResult,sharedPlayers,teamClasses,tournamentOrder,leagueOrder};
 })();
