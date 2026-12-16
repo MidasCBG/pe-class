@@ -92,8 +92,8 @@
       ]).flat() : item.players || [];
     const athletes = diagramPlayers.map(([x,y,name,team,fromX=x,fromY=y],i) =>
       `<g data-athlete="${i}" data-from-x="${fromX}" data-from-y="${fromY}" data-x="${x}" data-y="${y}" transform="translate(${fromX} ${fromY})">
-        <circle r="15" fill="${team === "blue" ? "#3f81c5" : "#bc4f40"}" stroke="#fff" stroke-width="3"/>
-        ${name ? label(0,39,name,22) : ""}
+        <g class="pe-runner"></g>
+        ${name ? label(0,30,name,20) : ""}
         ${item.counter && name === item.counter ? `<g class="ultimate-count-bubble" visibility="hidden">
           <path d="M43-23H81Q91-23 91-13V11Q91 21 81 21H43Q33 21 33 11V7L18 0L33-6V-13Q33-23 43-23Z" fill="#fff4e4" stroke="#a04435" stroke-width="2.5"/>
           <text class="ultimate-count" x="62" y="8" fill="#742f24" font-size="28" font-weight="850" text-anchor="middle"></text>
@@ -112,7 +112,7 @@
       ${item.path ? `<path class="ultimate-path" d="${item.path}" fill="none" stroke="#ffe08e" stroke-width="3" stroke-dasharray="9 8" visibility="hidden"/>` : ""}
       ${athletes}
       ${item.alert ? `<circle class="ultimate-alert" cx="${item.alert[0]}" cy="${item.alert[1]}" r="39" fill="none" stroke="#ffae6c" stroke-width="4" visibility="hidden"/>` : ""}
-      ${item.path || item.disc ? `<ellipse class="ultimate-disc" cx="${initial[0]}" cy="${initial[1]}" rx="14" ry="8" fill="#ffe08e" stroke="#34281b" stroke-width="2"/>` : ""}
+      ${item.path || item.disc ? `<g class="ultimate-disc" transform="translate(${initial})"><ellipse class="pe-shade" rx="12" ry="4" fill="#10192160"/><g class="pe-rim"><ellipse rx="16" ry="7" fill="#ed9e38" stroke="#36281d" stroke-width="2"/><ellipse cy="-2" rx="15" ry="5.5" fill="#fff1b3"/><g transform="scale(1 .34)"><path class="pe-spin" d="M-10 0Q-3-13 10 0Q2 13-10 0" fill="#de742b"/></g></g></g>` : ""}
     </svg>`;
   }
 
@@ -144,7 +144,7 @@
     updateNote();
     if (active === "skills") {
       get("actions").innerHTML = `<a class="minor" href="https://www.youtube.com/watch?v=${item.youtube}" target="_blank" rel="noopener noreferrer">유튜브 원본 ↗</a>`;
-      get("caption").innerHTML = captionGuide;
+      get("caption").textContent = item.source + " · " + item.name;
       visual.innerHTML = `<div class="film-cover"><div class="film-cover-icon">${play}</div><div><p>${item.source} 실사 시범</p><h2>${item.name}</h2></div><button type="button" class="primary film-play" id="ultimate-watch">실사 시범 재생</button></div>`;
       return;
     }
@@ -165,17 +165,59 @@
     const alert = visual.querySelector(".ultimate-alert");
     const count = visual.querySelector(".ultimate-count");
     const endZone = visual.querySelector(".ultimate-end-zone");
-    for (const player of visual.querySelectorAll("[data-athlete]")) {
-      const {fromX, fromY, x, y} = player.dataset;
-      player.setAttribute("transform", `translate(${+fromX + (x-fromX)*progress} ${+fromY + (y-fromY)*progress})`);
+    const release=releaseProgress(item);
+    const flight=courtMotion.unit((progress-release)/(1-release));
+    const travel=item.name==="트래블";
+    const landing=item.name==="드롭"||item.name.includes("필드 밖")||item.name==="풀과 첫 패스";
+    const height=landing?20*(1-flight*(1.19-.19*flight)):20;
+    let point=item.disc?{x:item.disc[0],y:item.disc[1]}:null;
+    if(path){
+      const length=path.getTotalLength();
+      const fraction=travel?progress:flight*(1.19-.19*flight);
+      point=path.getPointAtLength(length*fraction);
+      path.setAttribute("visibility",progress?"visible":"hidden");
+      path.setAttribute("stroke-dashoffset",String(-flight*50));
+      if(landing){
+        if(!path.dataset.trail){
+          const trail=path.cloneNode(false);
+          trail.removeAttribute("class");
+          const points=Array.from({length:41},(_,j)=>{
+            const q=path.getPointAtLength(j*length/40);
+            return (j?"L":"M")+q.x+" "+(q.y-20*(1-j/40));
+          });
+          trail.setAttribute("d",points.join(" "));
+          trail.setAttribute("class","pe-drop-path");
+          path.after(trail);
+          path.dataset.trail="true";
+        }
+        path.setAttribute("visibility","hidden");
+        path.nextElementSibling.setAttribute("visibility",progress?"visible":"hidden");
+      }else path.setAttribute("transform","translate(0 -20)");
+      disc.setAttribute("transform",`translate(${point.x} ${point.y-height})`);
+      const tilt=travel?0:Math.sin(flight*Math.PI);
+      disc.querySelector(".pe-shade").setAttribute("cy",height+tilt*20);
+      disc.querySelector(".pe-rim").setAttribute("transform",`rotate(${-tilt*14})`);
+      courtMotion.spin(disc,travel?0:flight*2);
     }
-    if (path) {
-      path.setAttribute("visibility", progress ? "visible" : "hidden");
-      const release = releaseProgress(item);
-      const flight = Math.max(0, (progress - release) / (1 - release));
-      const point = path.getPointAtLength(path.getTotalLength() * flight);
-      disc.setAttribute("cx", point.x);
-      disc.setAttribute("cy", point.y);
+    if(disc&&!path)disc.setAttribute("transform",`translate(${point.x} ${point.y-15})`);
+    for(const player of visual.querySelectorAll("[data-athlete]")){
+      const i=+player.dataset.athlete;
+      const {fromX,fromY,x,y}=player.dataset;
+      const team=item.players?.[i]?.[3]|| (i%2?"red":"blue");
+      const distance=Math.hypot(x-fromX,y-fromY);
+      const f=travel?progress:courtMotion.smooth(progress);
+      const px=+fromX+(x-fromX)*f,py=+fromY+(y-fromY)*f;
+      const dx=point?point.x-px:0,dy=point?point.y-py:0;
+      const reach=point?courtMotion.unit((72-Math.hypot(dx,dy))/45):0;
+      const facing=item.direction==="left"?-1:1;
+      const dir=item.path?(i===0?facing:-facing):team==="blue"?1:-1;
+      const stride=distance?Math.sin(distance*f*.14)*Math.min(1,progress*10,(1-progress)*10):
+        i===0&&path?Math.sin(Math.PI*courtMotion.unit(flight*4))*.8:0;
+      const pivot=!!item.pivot&&!i&&!travel;
+      const pose=courtMotion.person({number:i+1,dir,team,size:1.14,feet:true,pivot,stride,
+        lean:reach*.7,reach,hand:[Math.min(19,Math.abs(dx)*.8),Math.max(-22,Math.min(15,(dy-(path?height:15))*.87+21))]});
+      player.setAttribute("transform",`translate(${px} ${py})`);
+      player.querySelector(".pe-runner").innerHTML=pose;
     }
     if (alert) alert.setAttribute("visibility", progress >= .9 ? "visible" : "hidden");
     if (item.zone) endZone.setAttribute("fill", progress === 1 ? "#975f36" : "#586244");

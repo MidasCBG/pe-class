@@ -1,6 +1,5 @@
 "use strict";
 
-const captionGuide = '<span class="caption-guide"><strong>한국어 자막</strong> 영상 톱니바퀴(⚙) → 자막 → 자동 번역 → 아래로 내려 ‘한국어’ 선택 <small>· 자막이 있는 영상에서 가능</small></span>';
 
 const audioButton = document.querySelector("#app-sound");
 const whistle = document.querySelector("#dodgeball-whistle");
@@ -90,14 +89,15 @@ const sportNavigation = [
   { pick: document.querySelector("#pick-ultimate"), panel: document.querySelector("#ultimate-panel") },
   { pick: document.querySelector("#pick-dodgeball"), panel: document.querySelector("#dodgeball-panel") },
   { pick: document.querySelector("#pick-teams"), panel: document.querySelector("#teams-panel"),
-    alternatePick: document.querySelector("#pick-fixtures") }
+    alternatePick: document.querySelector("#pick-fixtures") },
+  { pick: document.querySelector("#pick-volleyball"), panel: document.querySelector("#volleyball-panel") }
 ];
 
 function selectSport() {
   const fragment = location.hash.slice(1);
   const section = fragment.split("/")[0];
   const selected = !section || section === "home" ? 0 :
-    section === "teams" || section === "fixtures" ? 4 : section === "dodgeball" ? 3 : section === "ultimate" ? 2 : 1;
+    section === "volleyball" ? 5 : section === "teams" || section === "fixtures" ? 4 : section === "dodgeball" ? 3 : section === "ultimate" ? 2 : 1;
   sportNavigation.forEach(({ pick, panel, alternatePick }, index) => {
     panel.hidden = selected !== index;
     const activePick = section === "fixtures" && alternatePick ? alternatePick : pick;

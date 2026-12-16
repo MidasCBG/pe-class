@@ -26,7 +26,6 @@
 .sport-panel .footer{justify-content:flex-end}
 .caption-guide{font-size:clamp(13px,1.2vw,15px);line-height:1.35}
 .caption-guide strong{color:#fff;margin-right:.35em}
-.caption-guide small{font-size:inherit}
 .sport-credit{padding:12px 0 0;color:#3e5147}
 .sport-credit .credit{gap:5px;flex-wrap:wrap;font-size:14px}
 .sport-credit .version{font-size:12px}

@@ -9,7 +9,7 @@
 <meta property="og:locale" content="ko_KR">
 <meta property="og:site_name" content="체육 교실">
 <meta property="og:title" content="체육 교실">
-<meta property="og:description" content="배드민턴, 플라잉디스크, 피구 규칙부터 팀편성과 대진편성까지">
+<meta property="og:description" content="배드민턴, 플라잉디스크, 피구, 배구 규칙부터 팀편성과 대진편성까지">
 <meta property="og:url" content="https://midascbg.github.io/pe-class/">
 <meta property="og:image" content="https://midascbg.github.io/pe-class/pe-whistle-share-v1.4.3.png">
 <meta property="og:image:type" content="image/png">
@@ -18,19 +18,22 @@
 <meta property="og:image:alt" content="체육 교실 제목 옆의 호루라기 아이콘">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://midascbg.github.io/pe-class/pe-whistle-share-v1.4.3.png">
-<link rel="stylesheet" href="./style.css?v=v2.9.13">
-<link rel="stylesheet" href="./sports.css?v=badminton-hover">
-<link rel="stylesheet" href="./dodgeball.css?v=2026-score-terms">
-<link rel="stylesheet" href="./teams-shell.css?v=page-scroll">
-<link rel="stylesheet" href="./landing.css?v=full-hero">
-<link rel="stylesheet" href="./preferences.css?v=rail-preview-demo">
-<script defer src="./preferences.js?v=rail-preview-demo"></script>
-<script defer src="./sports.js?v=icon-tabs"></script>
-<script defer src="./app.js?v=skills-actions"></script>
-<script defer src="./landing.js?v=full-hero"></script>
-<script defer src="./ultimate.js?v=stall-rule-copy"></script>
-<script defer src="./dodgeball.js?v=recorded-effects"></script>
-<script defer src="./teams-shell.js?v=archive-order"></script>
+<link rel="stylesheet" href="./style.css?v=v2.10.14">
+<link rel="stylesheet" href="./sports.css?v=v2.10.14">
+<link rel="stylesheet" href="./dodgeball.css?v=v2.10.14">
+<link rel="stylesheet" href="./teams-shell.css?v=v2.10.14">
+<link rel="stylesheet" href="./landing.css?v=v2.10.14">
+<link rel="stylesheet" href="./preferences.css?v=v2.10.14">
+<script defer src="./preferences.js?v=v2.10.14"></script>
+<script defer src="./sports.js?v=v2.10.14"></script>
+<script defer src="./athletes.js?v=v2.10.14"></script>
+<script defer src="./app.js?v=v2.10.14"></script>
+<script defer src="./landing.js?v=v2.10.14"></script>
+<script defer src="./ultimate.js?v=v2.10.14"></script>
+<script defer src="./dodgeball.js?v=v2.10.14"></script>
+<script defer src="./teams-shell.js?v=v2.10.14"></script>
+<link rel="stylesheet" href="./volleyball.css?v=v2.10.14">
+<script defer src="./volleyball.js?v=v2.10.14"></script>
 </head>
 <body>
 <div class="sports-layout">
@@ -67,6 +70,7 @@
       </svg>
       <span>피구</span>
     </a>
+    <a class="sport-pick" id="pick-volleyball" href="#volleyball/court"><svg viewBox="0 0 40 40" aria-hidden="true"><g id="vb-icon"><circle cx="20" cy="20" r="17"/><path d="M20 20Q25 10 15 4M20 20Q9 20 5 29M20 20Q26 30 36 25M22 4Q30 11 26 21M10 33Q14 26 22 25M33 31Q21 35 15 27M4 21Q8 13 20 13"/></g></svg><span>배구</span></a>
   </nav>
   <nav class="team-navigation" aria-label="팀 및 대진 관리">
     <a class="sport-pick team-pick" id="pick-teams" href="#teams"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="12" r="5"/><circle cx="7" cy="18" r="4"/><circle cx="33" cy="18" r="4"/><path d="M11 33v-5a9 9 0 0 1 18 0v5M1 34v-5a6 6 0 0 1 9-5m20 0a6 6 0 0 1 9 5v5"/></svg><span>팀편성</span></a>
@@ -79,8 +83,27 @@
       <span>설정</span>
     </button>
   </nav>
-  <footer class="sport-credit"><span class="credit"><img src="./giri.png" alt="" width="28" height="28"><span>기리공작소</span><span class="version" id="site-version">v2.9.13</span></span></footer>
+  <footer class="sport-credit"><span class="credit"><img src="./giri.png" alt="" width="28" height="28"><span>기리공작소</span><span class="version" id="site-version">v2.10.14</span></span></footer>
 </aside>
+<div class="shell sport-panel" id="volleyball-panel" hidden>
+<header class="masthead"><a class="brand" href="#volleyball/court"><span class="symbol"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><use href="#vb-icon"/></svg></span>배구</a>
+</header>
+<nav class="chapters" aria-label="배구 학습 순서"></nav>
+<main class="lesson">
+<section class="lesson-copy"><div class="lesson-heading"><h1></h1></div>
+<p class="lead"></p>
+<div class="lesson-toolbar"><div class="controls">
+<fieldset class="option-group"><legend>경기 방식</legend><div class="segments" aria-label="경기 인원" role="group"><button>6인제</button><button>9인제</button></div></fieldset>
+<fieldset class="option-group"><legend id="vb-situation">상황 선택</legend><div class="options" id="vb-cases"></div></fieldset>
+<fieldset class="option-group" id="vb-training" hidden><legend>연습 단계</legend><div class="options" id="vb-drills"></div></fieldset>
+</div></div>
+<div class="insight"></div></section>
+<section class="demo"><header class="demo-header"><span class="demo-index"></span><span id="vb-step"></span></header>
+<div id="vb-stage"></div>
+<div class="demo-footer"><a id="vb-source" target="_blank" rel="noopener" hidden>유튜브 원본 ↗</a><button id="vb-play"></button><input type="range" aria-label="시범 진행 위치" min="0" max="1000" value="0"><button id="vb-next"></button></div></section>
+</main>
+<footer class="footer"><a target="_blank" rel="noopener" href="https://www.kva.or.kr/download/2025_배구경기규칙서.pdf#page=102">대한배구협회 생활체육 6·9인제 ↗</a><a target="_blank" rel="noopener" href="https://www.fivb.com/volleyball/the-game/official-volleyball-rules/">FIVB 2025–2028 ↗</a></footer>
+</div>
 <main class="sport-panel landing" id="home-panel" aria-labelledby="landing-title">
   <div class="landing-hero-copy">
     <h1 id="landing-title">교실에서 먼저 시작하는<br><em>체육 수업</em></h1>
@@ -104,7 +127,6 @@
           <h1 id="heading"></h1>
           <p class="lead" id="lead"></p>
         </div>
-        <div class="setting"><span id="match-label">경기 방식</span><div id="match" class="segments" role="group" aria-labelledby="match-label"></div></div>
       </div>
       <div class="lesson-toolbar">
         <div class="controls" id="controls"></div>

@@ -26,23 +26,23 @@ const pages = {
 // Official footage plays from its publisher. Reviewed AI clips can use local files.
 const families = [
   ["준비", [
-    {id:"shuttle-grip", name:"셔틀콕 잡기", youtube:"ZlPxYx7VRGA", focus:"라켓을 잡지 않은 왼손 엄지와 검지로 깃 부분을 가볍게 잡고, 코르크를 라켓 면 쪽으로 향하게 해요."},
-    {id:"forehand-grip", name:"포핸드 그립", youtube:"toQ7tOx7Tvs", start:13, focus:"오른손 엄지와 검지가 라켓 손잡이 위에서 V자 모양을 만드는지 살펴봐요."},
-    {id:"backhand-grip", name:"백핸드 엄지 그립", youtube:"toQ7tOx7Tvs", start:63, focus:"오른손 엄지를 라켓 손잡이의 넓은 면에 가볍게 대요."}
+    {id:"shuttle-grip", name:"셔틀콕 잡기", youtube:"6KZRQP0RHbE", start:9, source:"이은아 코치", focus:"라켓을 잡지 않은 손으로 깃 부분을 가볍게 잡고, 코르크를 라켓 면 쪽으로 향하게 해요."},
+    {id:"forehand-grip", name:"포핸드 그립", youtube:"ucTKiKY53IE", start:0, source:"배샘리천", focus:"오른손 엄지와 검지가 라켓 손잡이 위에서 V자 모양을 만드는지 살펴봐요."},
+    {id:"backhand-grip", name:"백핸드 엄지 그립", youtube:"ucTKiKY53IE", start:19, source:"배샘리천", focus:"오른손 엄지를 라켓 손잡이의 넓은 면에 가볍게 대요."}
   ]],
   ["서브", [
-    {id:"backhand-serve", name:"백핸드 짧은 서브", youtube:"ZlPxYx7VRGA", focus:"왼손으로 셔틀콕을 들고, 오른손 라켓으로 몸 앞에서 짧게 밀어 대각선 앞쪽에 보내요."},
-    {id:"forehand-serve", name:"포핸드 높은 서브", youtube:"Q5AY-sNovX4", source:"Badminton Insight", focus:"왼손으로 셔틀콕을 놓고, 오른손 라켓을 아래에서 앞으로 휘둘러 대각선 깊은 곳으로 보내요."}
+    {id:"backhand-serve", name:"백핸드 짧은 서브", youtube:"6KZRQP0RHbE", start:51, source:"이은아 코치", focus:"왼손으로 셔틀콕을 들고, 오른손 라켓으로 몸 앞에서 짧게 밀어 대각선 앞쪽에 보내요."},
+    {id:"forehand-serve", name:"포핸드 높은 서브", youtube:"TlEWUaLALEY", start:40, source:"대한배드민턴협회", focus:"왼손으로 셔틀콕을 놓고, 오른손 라켓을 아래에서 앞으로 휘둘러 대각선 깊은 곳으로 보내요."}
   ]],
   ["머리 위 타구", [
-    {id:"clear", name:"클리어", youtube:"xRv1JLg4NMM", focus:"오른손 라켓으로 머리 위에서 쳐 셔틀콕을 상대 코트 뒤쪽으로 높고 길게 보내요."},
-    {id:"drop", name:"드롭", youtube:"u--taRfMoTs", focus:"오른손 라켓을 머리 위로 올려 쳐서 셔틀콕을 상대 코트 앞쪽에 떨어뜨려요."},
-    {id:"smash", name:"스매시", youtube:"c_siA4X1BLE", focus:"오른손 라켓으로 머리 앞쪽 높은 곳에서 쳐 셔틀콕을 빠르게 아래로 보내요."}
+    {id:"clear", name:"클리어", youtube:"dyTLJMoMFVM", start:622, source:"학교체육진흥회", focus:"오른손 라켓으로 머리 위에서 쳐 셔틀콕을 상대 코트 뒤쪽으로 높고 길게 보내요."},
+    {id:"drop", name:"드롭", youtube:"CKCILDAkxJE", start:699, source:"학교체육진흥회", focus:"오른손 라켓을 머리 위로 올려 쳐서 셔틀콕을 상대 코트 앞쪽에 떨어뜨려요."},
+    {id:"smash", name:"스매시", youtube:"ga3K9P7jEBg", start:628, source:"학교체육진흥회", focus:"오른손 라켓으로 머리 앞쪽 높은 곳에서 쳐 셔틀콕을 빠르게 아래로 보내요."}
   ]],
   ["네트 앞·중간", [
-    {id:"net-shot", name:"헤어핀", youtube:"5VNL43j0-XI", focus:"오른손 쪽 발을 네트 앞으로 내딛고, 라켓 면으로 셔틀콕을 부드럽게 보내요."},
-    {id:"lift", name:"리프트", youtube:"wSJlO5EAwg4", source:"Badminton with Ajay Jayaram", focus:"네트 앞 낮은 위치에서 오른손 라켓을 아래에서 위로 움직여 상대 코트 뒤쪽으로 보내요."},
-    {id:"drive", name:"드라이브", youtube:"_6hffa-Jmpk", source:"Badminton Insight", focus:"오른손 라켓을 몸 앞에서 짧게 움직여 셔틀콕을 낮고 빠르게 보내요."}
+    {id:"net-shot", name:"헤어핀", youtube:"TrUFhrQTgpw", start:779, source:"학교체육진흥회", focus:"오른손 쪽 발을 네트 앞으로 내딛고, 라켓 면으로 셔틀콕을 부드럽게 보내요."},
+    {id:"lift", name:"리프트", youtube:"0XX_oFrsSWQ", start:635, source:"학교체육진흥회", focus:"네트 앞 낮은 위치에서 오른손 라켓을 아래에서 위로 움직여 상대 코트 뒤쪽으로 보내요."},
+    {id:"drive", name:"드라이브", youtube:"8lrvd8ziCs0", start:744, source:"학교체육진흥회", focus:"오른손 라켓을 몸 앞에서 짧게 움직여 셔틀콕을 낮고 빠르게 보내요."}
   ]]
 ];
 
@@ -76,7 +76,7 @@ function segments(items,key){
 }
 function go(){
   const [route, techniqueId] = location.hash.slice(1).split("/");
-  if(!route || route === "home" || route === "ultimate" || route === "dodgeball" || route === "teams" || route === "fixtures"){
+  if(!route || route === "home" || route === "ultimate" || route === "volleyball" || route === "dodgeball" || route === "teams" || route === "fixtures"){
     reset();
     renderVisual();
     return;
@@ -129,18 +129,25 @@ function court({shot,serve=false,progress=null,fault=false}={}){
   const d=doubleHit?firstLeg:brushing ? `M ${strikeX} ${strikeY} Q 281 ${netY-4} 320 ${netY} Q 350 ${netY-12} ${x} ${y}` : blocked ? `M ${strikeX} ${strikeY} Q 280 170 320 187 Q 310 185 ${x} ${y}` :
     `M ${strikeX} ${strikeY} Q ${(strikeX+x)/2} ${Math.min(strikeY,y)-34} ${x} ${y}`;
   const showEnd=progress===1;
-  const swing=progress!==null && progress<.22 ? 44*Math.sin(progress/.22*Math.PI) : 0;
-  const swingAngle=swing;
-  const player=(x,y,label,secondary=false)=>`<g transform="translate(${x} ${y})"><circle r="13" fill="${secondary?"#659485":"#203a2d"}" stroke="${secondary?"#b8d1c3":"#e0f9aa"}" stroke-width="2"/><text y="4.5" text-anchor="middle" fill="#fff" font-size="12" font-weight="800">${label}</text></g>`;
+  const player=(px,py,id)=>{
+    const primary=id==="A", moving=id==="A′"&&doubleHit;
+    const contact=progress===null?null:primary?firstContact:moving?partnerContact:null;
+    const receiving=id==="B"&&progress!==null&&!blocked&&!doubleHit;
+    const step=receiving?courtMotion.smooth((phase-.32)/.6):0;
+    const stride=moving?Math.sin(partnerMove*Math.PI*3):Math.sin(step*2*Math.PI);
+    if(receiving){
+      px+=Math.max(-24,Math.min(24,x-px))*step;
+      py+=Math.max(-22,Math.min(22,y-py))*step;
+    }
+    return courtMotion.racketPlayer(px,py,id,phase,contact,primary?strikeX-px:24,stride);
+  };
   const target=serve?`<rect x="386" y="${targetY}" width="${(double?524:550)-386}" height="${targetH}" rx="3" fill="#d5ee8b" fill-opacity=".26" stroke="#d5ee8b" stroke-width="2" stroke-dasharray="6 5"/>`:"";
   const netContact=(blocked||brushing) && progress!==null && progress>(serveBrush?.60:.48) ? `<circle cx="320" cy="${netY}" r="8" fill="#ffc281" opacity=".85"/>` : "";
   const landing=showEnd?`<circle cx="${x}" cy="${y}" r="12" fill="#ffc281" fill-opacity=".25"/><circle cx="${x}" cy="${y}" r="6" fill="#ffc281" stroke="#362717" stroke-width="1.5"/>`:"";
-  const path=progress!==null?`<path id="flight" d="${d}" fill="none" stroke="#ffe4ad" stroke-width="2.5" stroke-dasharray="6 7" opacity="${showEnd?.96:.48}"/><g id="shuttle" opacity="${showEnd?0:1}"><circle r="9" fill="#e8f5da" fill-opacity=".18"/><path d="M-9-5-2-3v6l-7 3z" fill="#eef4e9"/><circle r="3.4" fill="#ffc281"/></g>`:"";
+  const path=progress!==null?`<path id="flight" d="${d}" fill="none" stroke="#ffe4ad" stroke-width="2.5" stroke-dasharray="6 7" opacity="${showEnd?.96:.48}"/><g id="shuttle" opacity="${showEnd?0:1}"><path d="M-16-7Q-19 0 -16 7L0 3V-3Z" fill="white" stroke="#b4d6dd"/><path d="M-16-4L0 0-16 4M-11-6V6" fill="none" stroke="#7894a8"/><circle r="4" fill="#ffdc88" stroke="#362717"/></g>`:"";
   const partnerFlight=partnerSwing?`<path id="partner-flight" d="${secondLeg}" fill="none" stroke="#ffe4ad" stroke-width="2.5" stroke-dasharray="6 7" opacity="${showEnd?.96:.48}"/>`:"";
-  const racket=(x,y,angle)=>`<g transform="translate(${x-2} ${y}) rotate(${angle})" stroke="#f5f6d8" stroke-width="2.5" fill="none"><path d="M-13 8-5 3"/><ellipse rx="8" ry="5" transform="rotate(-25)"/><path d="M-5 0H5M0-4V4" stroke-width="1"/></g>`;
-  const secondSwing=partnerSwing&&phase<partnerContact+.14?44*Math.sin((phase-partnerContact)/.14*Math.PI):0;
   const hits=doubleHit&&phase>=firstContact?`<g fill="#ffe4ad" font-size="14" font-weight="800"><text x="${strikeX-2}" y="${strikeY+24}">① A</text>${partnerSwing?`<text x="${contactX+10}" y="${contactY+24}">② A′</text>`:""}</g>`:"";
-  const svg=`<svg viewBox="60 6 520 366" role="img" aria-label="${matchName()} 코트, ${serve?"대각선 서브 구역":"랠리 경계"}"><rect x="66" y="36" width="508" height="328" rx="19" fill="#21463a"/><rect x="90" y="54" width="460" height="292" rx="2" fill="#306b54"/><rect x="90" y="54" width="230" height="292" fill="#ffffff06"/><g fill="none" stroke="#d4e8d4" stroke-width="1.7" opacity=".64"><rect x="90" y="54" width="460" height="292"/><path d="M90 76H550M90 324H550M116 54V346M524 54V346M254 54V346M386 54V346M90 200H254M386 200H550"/></g><rect x="90" y="${top}" width="460" height="${bottom-top}" fill="none" stroke="#d9f398" stroke-width="3"/>${target}<path d="M320 43V357" stroke="#c5ddd2" stroke-width="3"/><circle cx="320" cy="43" r="4" fill="#c5ddd2"/><circle cx="320" cy="357" r="4" fill="#c5ddd2"/><g fill="#cfdfd7" font-size="15" font-weight="700" text-anchor="middle"><text x="194" y="25">${serve?"서브하는 쪽":"우리 쪽"}</text><text x="446" y="25">${serve?"받는 쪽":"상대 쪽"}</text></g>${player(serve?226:163,startY,"A")}${player(433,serve?(odd?255:145):164,"B")}${double?player(partnerX,serve?(odd?248:142):partnerY,"A′",true)+player(482,serve?(odd?143:256):263,"B′",true):""}${racket(strikeX,strikeY,swingAngle)}${doubleHit?racket(partnerX+24,partnerY+12,secondSwing):""}${partnerFlight}${path}${hits}${netContact}${landing}</svg>`;
+  const svg=`<svg viewBox="60 6 520 366" role="img" aria-label="${matchName()} 코트, ${serve?"대각선 서브 구역":"랠리 경계"}"><rect x="66" y="36" width="508" height="328" rx="19" fill="#21463a"/><rect x="90" y="54" width="460" height="292" rx="2" fill="#306b54"/><rect x="90" y="54" width="230" height="292" fill="#ffffff06"/><g fill="none" stroke="#d4e8d4" stroke-width="1.7" opacity=".64"><rect x="90" y="54" width="460" height="292"/><path d="M90 76H550M90 324H550M116 54V346M524 54V346M254 54V346M386 54V346M90 200H254M386 200H550"/></g><rect x="90" y="${top}" width="460" height="${bottom-top}" fill="none" stroke="#d9f398" stroke-width="3"/>${target}<path d="M320 43V357" stroke="#c5ddd2" stroke-width="3"/><circle cx="320" cy="43" r="4" fill="#c5ddd2"/><circle cx="320" cy="357" r="4" fill="#c5ddd2"/><g fill="#cfdfd7" font-size="15" font-weight="700" text-anchor="middle"><text x="194" y="25">${serve?"서브하는 쪽":"우리 쪽"}</text><text x="446" y="25">${serve?"받는 쪽":"상대 쪽"}</text></g>${player(serve?226:163,startY,"A")}${player(433,serve?(odd?255:145):164,"B")}${double?player(partnerX,serve?(odd?248:142):partnerY,"A′",true)+player(482,serve?(odd?143:256):263,"B′",true):""}${partnerFlight}${path}${hits}${netContact}${landing}</svg>`;
   return svg;
 }
 function placeShuttle(progress){
@@ -151,9 +158,17 @@ function placeShuttle(progress){
   const start=partnerFlight?partnerContact:firstContact;
   const end=isDoubleHit()&&!partnerFlight?partnerContact:1;
   const t=Math.max(0,Math.min(1,(progress-start)/(end-start)));
-  const point=path.getPointAtLength(t*distance);
-  const next=path.getPointAtLength(Math.min(distance,t*distance+1));
+  // A shuttle slows rapidly after the racket strike.
+  const traveled=distance*(1-Math.pow(1-t,1.58));
+  const point=path.getPointAtLength(traveled);
+  const next=path.getPointAtLength(Math.min(distance,traveled+1));
   const angle=Math.atan2(next.y-point.y,next.x-point.x)*180/Math.PI;
+  if(t>0&&t<1){
+    const shadow=document.createElementNS("http://www.w3.org/2000/svg","ellipse");
+    shadow.setAttribute("transform",`translate(${point.x} ${point.y+Math.sin(Math.PI*t)*21})`);
+    shadow.setAttribute("rx","5");shadow.setAttribute("ry","2.4");shadow.setAttribute("fill","#071e2266");
+    shuttle.before(shadow);
+  }
   shuttle.setAttribute("transform",`translate(${point.x} ${point.y}) rotate(${angle})`);
 }
 function scoreData(step=state.scoreStep){
@@ -167,17 +182,23 @@ function scoreVisual(){
   const {a,b,tag,small}=scoreData();
   return `<div class="scoreboard"><div class="score-pair"><div class="score-team"><small>A${isDouble()?"팀":""}</small><strong>${a}</strong></div><span aria-hidden="true">:</span><div class="score-team"><small>B${isDouble()?"팀":""}</small><strong>${b}</strong></div></div><p>${tag}</p><small>${small}</small></div>`;
 }
+function schoolLesson(item){return item.source==="학교체육진흥회";}
+function skillCredit(item){
+  if(item.clip)return "AI로 만든 시범 영상";
+  const time=Math.floor(item.start/60)+":"+String(item.start%60).padStart(2,"0");
+  return item.source+(schoolLesson(item)?" · 중학교 학교스포츠클럽 · 핵심 설명 "+time:" · 한국어 시범 · "+time+"부터");
+}
 function skillVideo(){
   const item=technique();
   const clip=item.clip;
   if(clip){
     return `<video class="skill-film" id="skill-film" controls playsinline preload="metadata"${lessonSound.enabled?"":" muted"} src="${clip}" aria-label="오른손잡이 ${item.name} AI 시범"></video>`;
   }
-  return `<div class="film-cover"><div class="film-cover-icon">${playIcon}</div><div><p>${item.source ?? "Badminton Insight"} 실사 시범</p><h2>${item.name}</h2></div>${button("실사 시범 재생","watch","",undefined,"primary film-play")}</div>`;
+  return `<div class="film-cover"><div class="film-cover-icon">${playIcon}</div><div><p>${item.source} 실사 시범</p><h2>${item.name}</h2></div>${button(schoolLesson(item)?"수업 영상 재생":"실사 시범 재생","watch","",undefined,"primary film-play")}</div>`;
 }
 function watchSource(){
   const item=technique();
-  $("visual").innerHTML=`<iframe class="skill-film" title="${item.name} 공개 시범" src="https://www.youtube-nocookie.com/embed/${item.youtube}?autoplay=1&mute=${lessonSound.enabled?0:1}&rel=0&start=${item.start ?? 0}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+  $("visual").innerHTML=`<iframe class="skill-film" title="${item.name} 공개 시범" src="https://www.youtube-nocookie.com/embed/${item.youtube}?autoplay=1&mute=${lessonSound.enabled?0:1}&rel=0&start=${schoolLesson(item)?19:item.start ?? 0}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
 }
 function renderInsight(){
   const container=$("insight");
@@ -211,20 +232,20 @@ function render(){
   const page=currentPage();
   const index=Object.keys(pages).indexOf(state.page)+1;
   $("nav").innerHTML=Object.entries(pages).map(([key,value],i)=>`<a href="#${key}"${key===state.page?' aria-current="page"':""}><span>0${i+1}</span>${value.label}</a>`).join("");
-  $("match").innerHTML=segments([["single","단식"],["double","복식"]],"match");
+  const matchControl=state.page==="skills"?"":`<fieldset class="option-group"><legend>경기 방식</legend><div id="match" class="segments">${segments([["single","단식"],["double","복식"]],"match")}</div></fieldset>`;
   $("demo-index").textContent="0"+index+" / "+page.visual;
   $("demo-note").textContent=state.page==="score"?state.yearMode+"점제":state.page==="skills"?"오른손잡이 기준":matchName();
   $("lesson").dataset.page=state.page;
   $("heading").textContent=page.title;
   $("lead").textContent=page.lead;
-  $("demo-footer").innerHTML=state.page==="score"?"랠리를 이긴 쪽에 1점":state.page==="skills"?(technique().clip?"AI로 만든 시범 영상":captionGuide):'<span class="legend"><i></i>적용 경계선</span><span class="legend"><i class="net"></i>네트</span><span class="legend"><i class="landing"></i>착지점</span>';
+  $("demo-footer").innerHTML=state.page==="score"?"랠리를 이긴 쪽에 1점":state.page==="skills"?skillCredit(technique()):'<span class="legend"><i></i>적용 경계선</span><span class="legend"><i class="net"></i>네트</span><span class="legend"><i class="landing"></i>착지점</span>';
   let controls="",actions="";
   if(state.page==="skills"){
     const item=technique();
     controls=families.map(([name,items],family)=>
       optionGroup(name,items.map(({name},skill)=>[family+":"+skill,name]),"technique",state.family+":"+state.skill)
     ).join("");
-    actions=`<a class="minor" href="https://www.youtube.com/watch?v=${item.youtube}${item.start?"&amp;t="+item.start+"s":""}" target="_blank" rel="noopener noreferrer">유튜브 원본 ↗</a>`;
+    actions=`<a class="minor" href="https://www.youtube.com/watch?v=${item.youtube}${item.start?"&amp;t="+item.start+"s":""}" target="_blank" rel="noopener noreferrer">${schoolLesson(item)?"유튜브 핵심 설명":"유튜브 원본"} ↗</a>`;
   }else{
     const examples=cases().map(([label],i)=>[i,label]);
     if(state.page==="serve"){
@@ -243,7 +264,7 @@ function render(){
       actions=button(playIcon+"보기","play","",undefined,"primary");
     }
   }
-  $("controls").innerHTML=controls;
+  $("controls").innerHTML=matchControl+controls;
   $("actions").innerHTML=actions;
   renderVisual();
   renderInsight();

@@ -51,18 +51,33 @@ const TeamFixtures = (() => {
 
   // A placement bracket splits each rank band into winners and losers.
   // Byes join the upper band without creating a game or a fake loser.
-  function tournament(ids, placement) {
+  function tournament(ids, placement, format = "minimum-byes") {
+    // A ref can represent several possible winners. Track the largest number
+    // of byes on any path to it so a fresh branch gets the next bye first.
+    const byeCount = new Map();
+    const prior = ref => byeCount.get(ref) ?? 0;
     const stages = [], matches = [], ranks = [];
     const queue = [[ids.map(team => ({team})),1,1]];
     function branch(entries, first, depth) {
       if (entries.length === 1) { ranks[first - 1] = entries[0]; return; }
       const stage = {first,last:first + entries.length - 1,depth,matches:[],idle:[]};
       const upper = [], lower = [];
-      const size = 2 ** Math.ceil(Math.log2(entries.length));
-      let seeds = [1];
-      for (let width = 2; width <= size; width *= 2) seeds = seeds.flatMap(seed => [seed,width + 1 - seed]);
-      for (let i = 0; i < seeds.length; i += 2) {
-        const a = entries[seeds[i]-1], b = entries[seeds[i+1]-1];
+      let slots = entries;
+      if (format === "legacy") {
+        // Old results and workbook match IDs refer to the original seeded tree.
+        const size = 2 ** Math.ceil(Math.log2(entries.length));
+        let seeds = [1];
+        for (let width = 2; width <= size; width *= 2) seeds = seeds.flatMap(seed => [seed,width + 1 - seed]);
+        slots = seeds.map(seed => entries[seed-1]);
+      } else if (entries.length % 2) {
+        // Draw order is already randomized. Never advance a bye twice in a row.
+        const bye = entries.reduce((best,ref) => prior(ref) <= prior(best) ? ref : best);
+        slots = entries.filter(ref => ref !== bye);
+        slots.push(bye);
+        byeCount.set(bye,prior(bye)+1);
+      }
+      for (let i = 0; i < slots.length; i += 2) {
+        const a = slots[i], b = slots[i+1];
         if (!a || !b) {
           const bye = a ?? b;
           upper.push(bye); stage.idle.push(bye);
@@ -71,8 +86,12 @@ const TeamFixtures = (() => {
         const id = matches.length + 1;
         const match = {id,a,b};
         matches.push(match); stage.matches.push(match);
-        upper.push({match:id,outcome:"winner"});
-        lower.push({match:id,outcome:"loser"});
+        const winner = {match:id,outcome:"winner"}, loser = {match:id,outcome:"loser"};
+        const inherited = Math.max(prior(a),prior(b));
+        byeCount.set(winner,inherited);
+        byeCount.set(loser,inherited);
+        upper.push(winner);
+        lower.push(loser);
       }
       stages.push(stage);
       queue.push([upper,first,depth+1]);

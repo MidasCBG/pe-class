@@ -64,7 +64,8 @@ const FixtureView = (() => {
     }
     if (schedule.family === "knockout") {
       if (leaguePicks.length || schedule.sets.length) invalid();
-      const bracket = TeamFixtures.tournament(schedule.drawOrder ?? state.teams.map((_,i) => i),schedule.mode === "placement");
+      if (schedule.bracketFormat !== undefined && schedule.bracketFormat !== "minimum-byes") invalid();
+      const bracket = TeamFixtures.tournament(schedule.drawOrder ?? state.teams.map((_,i) => i),schedule.mode === "placement",schedule.bracketFormat ?? "legacy");
       const records = new Map(picks);
       if (records.size !== picks.length) invalid();
       for (const [id,result] of records) {
@@ -116,10 +117,11 @@ const FixtureView = (() => {
     };
     const memberNames = id => individual ? "" : teams[id].map(student => student.name).join(", ");
     const teamWithMembers = id => individual ? teamName(id) : teamName(id)+" ("+(memberNames(id) || "공석")+")";
-    const roundTeamName = id => !individual && classes[id] ? classes[id]+"반 "+teamName(id) : teamName(id);
+    const roundTeamName = id => (!individual && classes[id] ? classes[id]+"반 " : "")+teamWithMembers(id);
     const entrantCount = () => individual ? teams.filter(team => team.length).length+"명" : teams.length+"팀";
     function matchSide(label, members) {
       const button = el("button","match-side");
+      button.title = [label,members].filter(Boolean).join(" · ");
       button.append(el("span","match-team-name",label));
       if (members) button.append(el("span","match-members",members));
       return button;
@@ -136,6 +138,7 @@ const FixtureView = (() => {
     const resultMode = get("fixture-result-mode"), scoreFormat = get("fixture-score-format"), setLimit = get("fixture-set-limit");
     let scoreEditor;
     const board = rows.parentElement;
+    const pages = typeof ResizeObserver === "function" ? fixturePages(rows,el) : null;
     function snapshot() {
       return {
         version:1,teams,individual,targetSize,lastDrawOrder,schedule,picks:[...picks],leaguePicks:[...leaguePicks],
@@ -168,6 +171,7 @@ const FixtureView = (() => {
     function resetSchedule() {
       if (scoreDialog.open) scoreDialog.close();
       closePresentation();
+      pages?.reset();
       bracket = null; picks.clear(); leaguePicks.clear(); schedule = null;
       diagrams = []; leagueCards = []; rankLines = [];
       playRounds = []; roundOfMatch = new Map();
@@ -418,7 +422,6 @@ const FixtureView = (() => {
     }
     function renderLeague() {
       const orderWasOpen = rows.querySelector(".fixture-play-order")?.open;
-      const scrollTop = rows.scrollTop;
       const scoreMode = resultMode.value === "score";
       const grid = el("div","league-grid");
       for (const [cardIndex,card] of leagueCards.entries()) {
@@ -456,7 +459,7 @@ const FixtureView = (() => {
             function save(result) {
               if (result) leaguePicks.set(key,result);
               else leaguePicks.delete(key);
-              refreshMatch(); refreshStandings(); persist();
+              refreshMatch(); refreshStandings(); pages?.update(); persist();
             }
             const center = scoreMode ? scoreButton(round.number+"라운드 "+teamName(a)+" 대 "+teamName(b),
               () => openScoreEditor([a,b],leaguePicks.get(key),save)) : el("span","match-score-summary");
@@ -482,7 +485,7 @@ const FixtureView = (() => {
             roundCard.append(match);
             if (samePlayerOnBothTeams(a,b)) roundCard.append(el("p","match-note fixture-player-warning",sharedMatchWarning));
           }
-          if (round.idle.length) roundCard.append(el("p","match-note","쉬는 팀 · "+round.idle.map(teamName).join(", ")));
+          if (round.idle.length) roundCard.append(el("p","match-note","쉬는 팀 · "+round.idle.map(teamWithMembers).join(", ")));
           rounds.append(roundCard);
         }
         section.append(heading,participants,table,rounds);
@@ -491,7 +494,7 @@ const FixtureView = (() => {
       rows.replaceChildren(grid);
       const order = showOrder(({a,b}) => roundTeamName(a)+" vs "+roundTeamName(b)+(samePlayerOnBothTeams(a,b) ? " (출전 팀 확인)" : ""));
       if (order) order.open = Boolean(orderWasOpen);
-      rows.scrollTop = scrollTop;
+      pages?.league(grid,order);
     }
     function renderBracket(focusMatch,focusTeam) {
       const scoreMode = resultMode.value === "score";
@@ -503,17 +506,18 @@ const FixtureView = (() => {
       });
       const horizontal = [...rows.querySelectorAll(".bracket-scroll")].map(element => element.scrollLeft);
       const orderWasOpen = rows.querySelector(".fixture-play-order")?.open;
-      const scrollTop = rows.scrollTop;
       rows.replaceChildren();
       let focus;
       const svgNS = "http://www.w3.org/2000/svg";
-      for (const [index,diagram] of diagrams.entries()) {
+      const compact = !pages ? diagrams : TeamBracket.diagrams(bracket,resolved,teamName,memberNames,true);
+      const originals = new Map(diagrams.flatMap(d=>d.nodes.map(n=>[n.id,n])));
+      for (const [index,diagram] of compact.entries()) {
         const section = el("section","bracket-section");
         section.append(el("h3","bracket-title",diagram.title));
         const viewport = el("div","bracket-scroll");
         viewport.tabIndex = 0;
         viewport.setAttribute("aria-label",diagram.title+" 가로로 이동할 수 있는 영역");
-        const chart = el("div","bracket-chart");
+        const chart = el("div",diagram.dense ? "bracket-chart fp-dense" : "bracket-chart");
         chart.style.width = diagram.width+"px";
         chart.style.height = diagram.height+"px";
         const svg = document.createElementNS(svgNS,"svg");
@@ -535,7 +539,9 @@ const FixtureView = (() => {
           const round = roundOfMatch.get(id);
           const collision = samePlayerOnBothTeams(left,right);
           node.caption = (round ? round+"R · " : "")+id+"경기"+(node.final && index === 0 ? " · 결승" : "")+(collision ? " ⚠" : "");
+          originals.get(id).caption=node.caption;
           const caption = el("span","match-id",node.caption);
+          caption.title=node.caption;
           if (collision) caption.title = sharedMatchWarning;
           const heading = el("div","match-heading");
           heading.append(caption);
@@ -561,7 +567,16 @@ const FixtureView = (() => {
             const team = node.participants[slot];
             const button = matchSide(titleLines.join("\n"),memberLines.join("\n"));
             button.type = "button"; button.disabled = scoreMode || !ready;
-            button.title = label;
+            button.title = [label,memberLines.join(" ")].filter(Boolean).join(" · ");
+            if(pages){
+              const name=button.querySelector(".match-team-name");
+              const bye=label.endsWith(" · 부전승");
+              name.textContent=bye?label.slice(0,-" · 부전승".length).trimEnd():label;
+              if(bye){
+                button.classList.add("bye-side");
+                name.after(el("span","bye-tag","부전승"));
+              }
+            }
             button.setAttribute("aria-pressed",String(won));
             button.setAttribute("aria-label",id+"경기 "+label+" 승리");
             button.addEventListener("click", () => {
@@ -580,13 +595,18 @@ const FixtureView = (() => {
       const ranks = el("section","bracket-ranks");
       ranks.append(el("h3","",schedule.mode === "single" ? (individual ? "우승자" : "우승 팀") : "전체 순위"));
       const list = el("ul");
-      for (const line of rankLines) list.append(el("li","",line));
+      for (const [index,line] of rankLines.entries()){
+        const row=el("li","",line);
+        const team=resolved.teamOf(bracket.ranks[index]);
+        if(team!==undefined&&!individual) row.append(el("small","rank-members"," · "+memberNames(team)));
+        list.append(row);
+      }
       ranks.append(list);
       rows.prepend(ranks);
       const order = showOrder(({id}) => {
         const match = bracket.matches[id-1];
         const left = resolved.teamOf(match.a), right = resolved.teamOf(match.b);
-        return id+"경기"+(left === undefined || right === undefined ? "" : " · "+roundTeamName(left)+" vs "+roundTeamName(right))+
+        return id+"경기"+(" · "+(left===undefined?"미정":roundTeamName(left))+" vs "+(right===undefined?"미정":roundTeamName(right)))+
           (samePlayerOnBothTeams(left,right) ? " (출전 팀 확인)" : "");
       });
       if (order) {
@@ -595,7 +615,7 @@ const FixtureView = (() => {
           order.after(el("p","match-note fixture-player-warning",sharedMatchWarning));
         }
       }
-      rows.scrollTop = scrollTop;
+      pages?.bracket(ranks,order);
       focus?.focus({preventScroll:true});
     }
     const teamPage = document.querySelector("main.team-page");
@@ -670,7 +690,7 @@ const FixtureView = (() => {
       const capacity = schedule.options.capacity ?? Infinity;
       const archiveState = {teams,individual,schedule,picks:[...picks]};
       if (schedule.family === "knockout") {
-        bracket = TeamFixtures.tournament(schedule.drawOrder ?? teams.map((_,index) => index),schedule.mode === "placement");
+        bracket = TeamFixtures.tournament(schedule.drawOrder ?? teams.map((_,index) => index),schedule.mode === "placement",schedule.bracketFormat ?? "legacy");
         if (schedule.order) playRounds = FixtureArchive.materialize(archiveState);
         else {
           playRounds = TeamFixtures.tournamentOrder(bracket,shared,capacity,classes);
@@ -724,6 +744,7 @@ const FixtureView = (() => {
           options:{capacity,rounds:get("partial-rounds").value,sameClass:pressed("same-class"),
             splitByClass:pressed("split-by-class"),splitByGender:pressed("split-by-gender"),
             groups:get("fixture-group-count").value,assignment:get("fixture-assignment").value,assignments:[...assignments]}};
+        if (family === "knockout") next.bracketFormat = "minimum-byes";
         resetSchedule(); schedule = next;
         lastDrawOrder = ids;
         renderSchedule(); get("fixture-options").open = false; persist();

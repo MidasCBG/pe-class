@@ -367,3 +367,31 @@ test("real legacy workbook import preserves the old timetable through UI reload,
     assert.match(b.get("fixture-status").textContent,/경기 순서를 복원할 수 없습니다/);
   }
 });
+
+test("new brackets pair every available entrant and keep byes apart",()=>{
+  for(const n of [...ids(99).map(i=>i+2),127,257,999,1000]) for(const placement of [false,true]){
+    const bracket=TF.tournament(ids(n),placement);
+    const byes=new Set(), winners=new Map(), played=new Set();
+    const team=ref=>ref.team ?? winners.get(ref.match)[ref.outcome];
+    for(const stage of bracket.stages){
+      const size=stage.last-stage.first+1;
+      assert.equal(stage.matches.length,Math.floor(size/2));
+      assert.equal(stage.idle.length,size%2);
+      for(const ref of stage.idle){
+        assert.ok(!byes.has(ref),"consecutive bye: "+n);
+        byes.add(ref);
+      }
+      for(const {id,a,b} of stage.matches){
+        const left=team(a),right=team(b);
+        assert.notEqual(left,right);
+        played.add(left);played.add(right);
+        winners.set(id,{winner:left,loser:right});
+      }
+    }
+    assert.equal(played.size,n);
+    if(placement)assert.equal(new Set(bracket.ranks.map(team)).size,n);
+    else assert.equal(bracket.matches.length,n-1);
+  }
+  assert.equal(TF.tournament(ids(10),false,"legacy").stages[0].idle.length,6);
+  assert.equal(TF.tournament(ids(10),false).stages[0].matches.length,5);
+});

@@ -23,8 +23,8 @@
           detail: "정렬하고 인사한 뒤 양 팀 대표가 자기 진영 맞은편의 중앙선 양쪽에 서요. 주심이 띄운 공이 가장 높이 오른 뒤 자기 팀 쪽으로 쳐서 보내요.",
           frames: [
             { label: "양 팀 대표가 상대 내야 쪽에 서요", players: [[450,205,"blue"],[390,205,"red"]], ball: [420,222] },
-            { label: "주심이 공을 위로 띄워요", sound: "whistle", players: [[450,205,"blue"],[390,205,"red"]], path: "M420 222V131" },
-            { label: "파랑 대표가 자기 팀 쪽으로 쳐 보내요", sound: "release", contact: "ball-contact", players: [[450,192,"blue"],[390,192,"red"],[242,193,"blue"]], path: "M420 131Q345 122 263.25 193" }
+            { label: "주심이 공을 위로 띄워요", sound: "whistle", players: [[450,205,"blue"],[390,205,"red"]], path: "M420 222V150" },
+            { label: "파랑 대표가 자기 팀 쪽으로 쳐 보내요", sound: "release", contact: "ball-contact", players: [[450,192,"blue"],[390,192,"red"],[242,193,"blue"]], path: "M420 150Q345 122 263.25 193" }
           ] },
         { name: "점프볼 뒤 첫 공격", result: "내야에서 받으면 한 번 패스한 뒤 공격",
           detail: "내야에서 공을 확보했다면 먼저 같은 팀 외야로 패스해요. 점프볼에 참여한 선수는 공을 직접 잡아 첫 공격을 할 수 없어요.",
@@ -250,7 +250,7 @@
   let topic = "court";
   let selected = 0;
   let playback = 0;
-  let contactTimer = 0;
+
   let routeFrame = 0;
   const current = () => lessons[topic].cases[selected];
 
@@ -267,7 +267,8 @@
     const route = item.diagram === "route" ? outRoutes[item.route ?? topic] : null;
     const players = item.diagram === "lineup" ? [...lineup, [85,178,"red"], [755,178,"blue"]] : frame.players ?? [];
     const athletes = players.map(([x,y,team], index) =>
-      `<circle ${route && index === 0 ? 'class="dodgeball-walker"' : ""} cx="${x}" cy="${y}" r="11" fill="${colors[team]}" stroke="#252014" stroke-width="2.5"/>`).join("");
+      `<g class="pe-dodger ${route && index===0?'dodgeball-walker':''}" data-team="${team}" data-x="${x}" data-y="${y}" transform="translate(${x} ${y})">
+        ${courtMotion.person({team,number:index+1,dir:x<420?1:-1,size:item.diagram==='lineup' ? .84 : 1.15})}</g>`).join("");
     const possession = frame.owner
       ? `<path d="${regions[frame.owner]}" fill="#ffe38d" fill-opacity=".21" stroke="#ffe38d" stroke-width="4"/>`
       : "";
@@ -300,7 +301,7 @@
       <path class="dodgeball-reaching-arm" d="M0 0h${frame.ball[0] - frame.reach.shoulder - 9}" fill="none" stroke="${colors.blue}" stroke-width="7" stroke-linecap="round"/>
     </g>` : "";
     const ball = frame.ball || frame.path ? `<g class="dodgeball-ball" transform="translate(${(frame.ball || [0,0]).join(" ")})">
-      <circle r="8" fill="#fbd54e" stroke="#242018" stroke-width="2"/><path d="M-7 -1 1-3 5-6M1-3 2 5 6 5" stroke="#29251b" stroke-width="1.5" fill="none"/>
+      ${courtMotion.ball}
     </g>` : "";
     visual.innerHTML = `<svg viewBox="0 -76 840 552" role="img" aria-label="${frame.label || item.result}. 왼쪽은 파랑 내야와 빨강 외야, 오른쪽은 빨강 내야와 파랑 외야입니다.">
       <path d="${regions["red-out"]}" fill="#633c37" stroke="#f1e0b5" stroke-width="2.5"/>
@@ -314,6 +315,7 @@
       ${topic === "court" || route ? label(420,27,"볼 데드존",22) : ""}
       ${dimensions}${ballTrails}${walk}${movement}${arm}${athletes}${mark}${ball}${count}
     </svg>`;
+    if(frame.ball&&item.diagram!=="lineup")posePlayers({x:frame.ball[0],y:frame.ball[1]},0);
     if (frame.reach && animate && !reducedMotion.matches) {
       const [x, y] = frame.ball;
       const { from, shoulder } = frame.reach;
@@ -334,21 +336,58 @@
     if (!path || reboundPath) return;
     const dot = visual.querySelector(".dodgeball-ball");
     const length = path.getTotalLength();
-    const destination = path.getPointAtLength(length);
-    dot.setAttribute("transform", `translate(${destination.x} ${destination.y})`);
-    if (animate) {
-      sound.play(reducedMotion.matches ? frame.contact ?? frame.sound : frame.sound);
-      if (frame.contact && !reducedMotion.matches) {
-        contactTimer = setTimeout(() => sound.play(frame.contact), demonstrationDuration(740));
+    const flightTime=demonstrationDuration(740);
+    const releaseTime=frame.sound==="release"&&!reducedMotion.matches?demonstrationDuration(210):0;
+    const origin=path.getPointAtLength(0);
+    let released=false;
+    const start=performance.now();
+    const moving=animate&&!reducedMotion.matches;
+    if(animate&&!moving)sound.play(frame.contact??frame.sound);
+    function tick(now){
+      if(!dot.isConnected)return;
+      const t=moving?courtMotion.unit((now-start-releaseTime)/flightTime):1;
+      if(moving&&!released&&now-start>=releaseTime){released=true;sound.play(frame.sound);}
+      const distance=length*t*(1.14-.14*t);
+      const point=path.getPointAtLength(distance);
+      if(moving&&now-start<releaseTime){
+        const wind=Math.sin(Math.PI*(now-start)/releaseTime);
+        point.x-=Math.sign(path.getPointAtLength(length).x-origin.x)*10*wind;
+        point.y-=16*wind;
       }
+      dot.setAttribute("transform",`translate(${point.x} ${point.y})`);
+      courtMotion.spin(dot,t);
+      posePlayers(point,t);
+      path.setAttribute("stroke-dashoffset",-t*42);
+      if(t<1)routeFrame=requestAnimationFrame(tick);
+      else if(moving&&frame.contact)sound.play(frame.contact);
     }
-    if (animate && !reducedMotion.matches) {
-      const keyframes = Array.from({ length: 21 }, (_, index) => {
-        const point = path.getPointAtLength(length * index / 20);
-        return { transform: `translate(${point.x}px,${point.y}px)` };
-      });
-      dot.animate(keyframes, { duration: demonstrationDuration(740), easing: "ease-in-out" });
-    }
+    tick(start);
+  }
+
+  function posePlayers(point,t,walkerPoint=null,walkProgress=0){
+    const nodes=visual.querySelectorAll(".pe-dodger");
+    nodes.forEach((node,index)=>{
+      const walking=walkerPoint&&index===0;
+      const x=walking?walkerPoint.x:+node.dataset.x;
+      const y=walking?walkerPoint.y:+node.dataset.y;
+      const team=node.dataset.team;
+      const dx=point.x-x,dy=point.y-y;
+      const distance=Math.hypot(dx,dy);
+      const facing=x<420?1:-1;
+      const dir=Math.abs(dx)>6&&distance<70?Math.sign(dx):facing;
+      const contact=distance<12&&t>.4;
+      const hit=contact?courtMotion.unit((12-distance)/10):0;
+      const reach=contact?0:courtMotion.unit((65-distance)/42);
+      const stride=walking?Math.sin(walkProgress*12*Math.PI)*Math.min(1,walkProgress*9,(1-walkProgress)*9):0;
+      const hand=[Math.min(20,Math.abs(dx)*.72),Math.max(-23,Math.min(10,dy*.74))];
+      const contest=point.y<195&&Math.abs(x-420)===30&&Math.abs(dx)<45;
+      const jump=contest?courtMotion.unit((195-point.y)/42):0;
+      if(contest){hand[0]=20;hand[1]=-27;}
+      const footFault=x===414;
+      if(footFault)hand[1]+=20;
+      node.setAttribute("transform",`translate(${x} ${y})`);
+      node.innerHTML=courtMotion.person({team,number:index+1,dir,size:footFault?1:1.15,stride,hand,reach:contest?1:reach,hit,lean:reach*.72,jump,feet:footFault});
+    });
   }
 
   function tracePath(path, trail) {
@@ -397,6 +436,8 @@
         ? traceRebound(Math.min(1, (elapsed - reboundAt) / (outAt - reboundAt)))
         : flightPoint;
       ball.setAttribute("transform", `translate(${point.x} ${point.y})`);
+      courtMotion.spin(ball,Math.min(elapsed,outAt)/hitAt);
+      posePlayers(point,Math.min(1,elapsed/hitAt));
       if (elapsed >= hitAt && !impactPlayed) {
         impactPlayed = true;
         sound.play("ball-contact");
@@ -415,7 +456,7 @@
     const rebound = visual.querySelector(".dodgeball-rebound");
     const walk = visual.querySelector(".dodgeball-walk");
     const ball = visual.querySelector(".dodgeball-ball");
-    const walker = visual.querySelector(".dodgeball-walker");
+
     const impact = visual.querySelector(".dodgeball-impact");
     const arm = visual.querySelector(".dodgeball-touch-arm");
     const status = get("step");
@@ -449,8 +490,8 @@
       impact.setAttribute("opacity", hit ? Math.max(0, 1 - (elapsed - hitAt) / 450) : 0);
       const progress = Math.min(1, Math.max(0, (elapsed - moveAt) / (finishAt - moveAt)));
       const playerPoint = tracePlayer(progress);
-      walker.setAttribute("cx", playerPoint.x);
-      walker.setAttribute("cy", playerPoint.y);
+      courtMotion.spin(ball,Math.min(elapsed,hitAt+reboundDuration)/hitAt);
+      posePlayers(ballPoint,Math.min(1,elapsed/hitAt),playerPoint,progress);
       if (arm && elapsed >= reachAt) {
         const reach = Math.min(1, (elapsed - reachAt) / (finishAt - reachAt));
         const pull = Math.min(1, Math.max(0, (elapsed - finishAt) / 240));
@@ -495,11 +536,9 @@
     const team = item.early && index === 2 ? "red" : "blue";
     return `<svg class="dodgeball-restart-pose" viewBox="0 0 160 126" role="img" aria-label="${throwing ? "공을 던져요" : "두 손으로 공을 머리 위에 들어요"}">
       <path d="M35 119h91" stroke="#a19579" stroke-width="2" stroke-linecap="round"/>
-      <path d="M79 62v29m0-3-17 27m17-27 17 27M79 64${throwing ? " 98 51 114 43M79 64 66 58 61 47" : " 61 52 71 26M79 64 97 52 87 26"}"
-        fill="none" stroke="${colors[team]}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="79" cy="47" r="10" fill="${colors[team]}"/>
-      <circle cx="${throwing ? 133 : 79}" cy="${throwing ? 43 : 19}" r="11" fill="#fbd54e" stroke="#29251b" stroke-width="2"/>
-      ${throwing ? '<path d="M118 35h9m-7 17h7" stroke="#ffe082" stroke-width="2" stroke-linecap="round"/>' : ""}
+      <g transform="translate(79 70)">${courtMotion.person({team,number:1,size:2.1,high:!throwing,reach:throwing?1:0,hand:[19,-12],lean:throwing?.65:0})}</g>
+      <g transform="translate(${throwing?134:79} ${throwing?44:10})">${courtMotion.ball}</g>
+      ${throwing ? '<path d="M117 36h9m-7 16h7" stroke="#ffe082" stroke-width="2"/>' : ""}
     </svg>`;
   }
 
@@ -534,7 +573,6 @@
 
   function renderCase() {
     clearTimeout(playback);
-    clearTimeout(contactTimer);
     cancelAnimationFrame(routeFrame);
     const item = current();
     get("topic").textContent = item.visualLabel ?? lessons[topic].tab;
@@ -551,7 +589,6 @@
 
   function route() {
     clearTimeout(playback);
-    clearTimeout(contactTimer);
     cancelAnimationFrame(routeFrame);
     const [sport, section] = location.hash.slice(1).split("/");
     if (sport !== "dodgeball") {
@@ -582,7 +619,6 @@
 
   play.addEventListener("click", () => {
     clearTimeout(playback);
-    clearTimeout(contactTimer);
     cancelAnimationFrame(routeFrame);
     if (current().continuousFlight) {
       playContinuousFlight(current());

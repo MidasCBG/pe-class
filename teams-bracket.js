@@ -1,6 +1,6 @@
 "use strict";
 const TeamBracket = (() => {
-  const cardWidth = 164, columnStep = 190;
+
   function splitLines(text, width) {
     const lines = [];
     let rest = text.trim();
@@ -14,8 +14,11 @@ const TeamBracket = (() => {
     return lines;
   }
 
-  function diagrams(bracket, resolved, teamName, memberNames) {
+  function diagrams(bracket, resolved, teamName, memberNames, compact=false) {
+    const hasRoster = compact && bracket.matches.some(m=>[m.a,m.b].some(ref=>ref.team!==undefined && memberNames(ref.team)));
+    const cardWidth = hasRoster?182:compact?140:164, columnStep = cardWidth+(compact?14:26);
     const {teamOf,outcomes} = resolved;
+    const depthById = new Map(bracket.stages.flatMap(stage=>stage.matches.map(game=>[game.id,stage.depth])));
     const matches = new Map(bracket.matches.map(match => [match.id,match]));
     const byes = new Set(bracket.stages.flatMap(stage => stage.idle));
     const winnerInputs = new Set();
@@ -38,12 +41,14 @@ const TeamBracket = (() => {
       const team = teamOf(ref);
       const name = label(ref);
       const members = team === undefined ? "" : memberNames(team);
-      return {label:name, titleLines:splitLines(name,10), memberLines:splitLines(members,11)};
+      return {label:name, titleLines:splitLines(name,10), memberLines:splitLines(members,compact?15:11)};
     })]));
-    const slotHeight = Math.max(36, ...Array.from(slotsByMatch.values()).flat().map(slot =>
+    const memberRows = Math.max(0,...Array.from(slotsByMatch.values()).flat().map(slot=>slot.memberLines.length));
+    const slotHeight = compact?23+13*memberRows:Math.max(36, ...Array.from(slotsByMatch.values()).flat().map(slot =>
       8 + slot.titleLines.length * 16 + slot.memberLines.length * 13));
-    const cardHeight = 50 + 2 * slotHeight;
-    const rowStep = cardHeight + 14;
+    const dense=compact && !memberRows && bracket.matches.length>=24 && bracket.ranks.length===1;
+    const cardHeight = dense?50:compact?30+2*slotHeight:50 + 2 * slotHeight;
+    const rowStep = cardHeight + (compact?6:14);
     return bracket.matches.filter(match => !winnerInputs.has(match.id)).sort((a,b) =>
       rankByMatch.get(a.id)-rankByMatch.get(b.id)).map(final => {
       const nodes = [], lines = [];
@@ -61,7 +66,7 @@ const TeamBracket = (() => {
         const fromX = child.x + (side < 0 ? cardWidth : 0);
         const toX = parent.x + (side > 0 ? cardWidth : 0);
         const fromY = child.y + cardHeight/2;
-        const toY = parent.y + 42 + slotHeight/2 + slot*(slotHeight+4);
+        const toY = parent.y + (dense ? 16+slot*18 : (compact?25:42)+slotHeight/2+slot*(slotHeight+(compact?2:4)));
         const bend = (fromX+toX)/2;
         lines.push([[fromX,fromY],[bend,fromY],[bend,toY],[toX,toY]]);
       }
@@ -73,8 +78,12 @@ const TeamBracket = (() => {
         function walk(match,depth) {
           const children = [match.a,match.b].map(input =>
             input.outcome === "winner" ? walk(matches.get(input.match),depth+1) : null);
-          const center = children.map(child => child?.y ?? nextRow++ * rowStep);
-          const node = addNode(match,side*depth*columnStep,(center[0]+center[1])/2);
+          // A first-round match occupies one row, including when its sibling has a bye.
+          const centers = compact ? children.filter(Boolean).map(child=>child.y) :
+            children.map(child => child?.y ?? nextRow++ * rowStep);
+          const center = centers.length ? (centers[0]+centers.at(-1))/2 : nextRow++ * rowStep;
+          const column = compact ? depthById.get(final.id)-depthById.get(match.id) : depth;
+          const node = addNode(match,side*column*columnStep,center);
           children.forEach((child,index) => { if (child) connect(child,node,side,index); });
           return node;
         }
@@ -99,7 +108,7 @@ const TeamBracket = (() => {
       for (const line of lines) for (const point of line) { point[0] += 12+halfWidth; point[1] += 12-minY; }
       const rank = rankByMatch.get(final.id);
       const title = rank === 1 ? "결승 대진" : rank+"·"+(rank+1)+"위 결정전";
-      return {title,width,height,nodes,lines,cardWidth,cardHeight,slotHeight};
+      return {title,width,height,nodes,lines,cardWidth,cardHeight,slotHeight,dense};
     });
   }
   return {diagrams};

@@ -15,7 +15,7 @@ const FixtureArchive = (() => {
       const ids = schedule.drawOrder ?? state.teams.map((_,i) => i);
       if (!Array.isArray(ids) || ids.length !== state.teams.length || new Set(ids).size !== ids.length ||
         ids.some(id => !integer(id,0,state.teams.length-1))) fail();
-      const bracket = TeamFixtures.tournament(ids,schedule.mode === "placement");
+      const bracket = TeamFixtures.tournament(ids,schedule.mode === "placement",schedule.bracketFormat ?? "legacy");
       const {teamOf} = TeamFixtures.resolve(bracket,new Map(state.picks));
       const label = ref => {
         const team = teamOf(ref);

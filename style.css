@@ -129,3 +129,6 @@ h1{font-size:clamp(28px,3vw,40px);letter-spacing:-.075em;line-height:1.14;font-w
   .scoreboard small{font-size:clamp(17px,7.5cqh,30px)}
   .scoreboard p{margin-top:10px;font-size:clamp(22px,10cqh,44px)}
 }
+#controls #match{padding:2px;background:#e0ede3}
+#controls #match button{min-height:34px;min-width:58px}
+#controls #match button[aria-pressed=true]{background:#21543e;color:white}

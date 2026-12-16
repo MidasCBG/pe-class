@@ -78,7 +78,7 @@ test("legacy split-league cards with independent round numbering stay independen
 test("old knockout exports preserve match IDs, later rounds, results and byes",async () => {
   for (const placement of [false,true]) {
     const saved = state(5,"knockout",placement ? "placement" : "single");
-    const bracket = TF.tournament(ids(5),placement), records = new Map();
+    const bracket = TF.tournament(ids(5),placement,"legacy"), records = new Map();
     for (const game of bracket.matches) {
       const {teamOf} = TF.resolve(bracket,records), left = teamOf(game.a), right = teamOf(game.b);
       records.set(game.id,{left,right,winner:left,scores:[[21,16]]});
