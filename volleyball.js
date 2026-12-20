@@ -130,7 +130,8 @@ function matchScene(k,nine,time){
  wrist=far?blend(blend(wrist,[38,-165],wind),[28,-93],strike):
  blend(blend(blend(wrist,[-23,-146],wind),[25,-170],strike),[47,-92],ramp(.02,.26,d))
  wrist=blend(wrist,shift(A,32,30),ramp(.28,.61,d))
- if(!far)bend=2*ramp(-.12,-.015,d)-1
+ // Keep the ready pose until the hitting arm starts its backswing.
+ if(!far)bend=1-2*wind+2*ramp(-.12,-.015,d)
  }
  const B=blend(joint(A,wrist,29,bend),blend(A,wrist,.51),low?load*.96:0)
  const color=far?'#bb7253':skin

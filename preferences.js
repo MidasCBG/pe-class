@@ -19,23 +19,31 @@ function demonstrationDuration(milliseconds, speed = preferences.speed) {
   return milliseconds / speed;
 }
 
-function applyPreferences() {
-  const railChanged = document.body.dataset.railMode !== preferences.rail;
+const phoneMenu = matchMedia("(max-width: 600px), (max-width: 960px) and (max-height: 500px) and (pointer: coarse)");
+function usesDrawer() {
+  return phoneMenu.matches || preferences.rail === "hidden";
+}
+
+function applyPreferences(resetRail = false) {
+  const mode = usesDrawer() ? "hidden" : preferences.rail;
+  if (phoneMenu.matches && preferences.rail !== "hidden") document.body.dataset.phoneMenu = preferences.rail;
+  else delete document.body.dataset.phoneMenu;
+  const railChanged = document.body.dataset.railMode !== mode;
   const sideChanged = document.body.dataset.railSide !== preferences.railSide;
-  document.body.dataset.railMode = preferences.rail;
+  document.body.dataset.railMode = mode;
   document.body.dataset.railSide = preferences.railSide;
-  railEdge.hidden = preferences.rail !== "hidden";
-  if (railChanged || sideChanged) setRailOpen(false);
+  railEdge.hidden = !usesDrawer();
+  if (resetRail || railChanged || sideChanged) setRailOpen(false);
   if (railChanged) {
     for (const item of sportRail.querySelectorAll(".pe-brand, .sport-pick")) {
-      if (preferences.rail === "compact") {
+      if (mode === "compact") {
         item.title = item.getAttribute("aria-label") || item.querySelector("span").textContent.trim();
       } else {
         item.removeAttribute("title");
       }
     }
     const creditIcon = sportRail.querySelector(".sport-credit img");
-    if (preferences.rail === "compact") {
+    if (mode === "compact") {
       creditIcon.title = document.querySelector("#site-version").textContent.trim();
     } else {
       creditIcon.removeAttribute("title");
@@ -81,7 +89,10 @@ function setRailOpen(open, focusToggle = false) {
   clearTimeout(railCloseTimer);
   if (!open) railPinned = false;
   if (focusToggle) railToggle.focus({ preventScroll: true });
-  sportRail.inert = preferences.rail === "hidden" && !open;
+  for (const panel of document.querySelectorAll(".sport-panel, #app-sound")) {
+    panel.inert = phoneMenu.matches && open;
+  }
+  sportRail.inert = usesDrawer() && !open;
   document.body.toggleAttribute("data-rail-open", open);
   railToggle.setAttribute("aria-expanded", String(open));
   const side = preferences.railSide === "right" ? "오른쪽" : "왼쪽";
@@ -90,13 +101,17 @@ function setRailOpen(open, focusToggle = false) {
   railToggle.title = label;
 }
 
+function canHoverRail(event) {
+  return event.pointerType === "mouse" && !phoneMenu.matches && preferences.rail === "hidden";
+}
+
 for (const region of [railEdge, sportRail]) {
   region.addEventListener("pointerenter", event => {
-    if (preferences.rail !== "hidden" || preferenceDialog.open || event.pointerType !== "mouse") return;
+    if (!canHoverRail(event) || preferenceDialog.open) return;
     setRailOpen(true);
   });
   region.addEventListener("pointerleave", event => {
-    if (preferences.rail !== "hidden" || event.pointerType !== "mouse") return;
+    if (!canHoverRail(event)) return;
     clearTimeout(railCloseTimer);
     railCloseTimer = setTimeout(() => {
       if (!railPinned && !preferenceDialog.open && !sportRail.matches(":hover, :focus-within") && !railEdge.matches(":hover")) {
@@ -107,7 +122,7 @@ for (const region of [railEdge, sportRail]) {
 }
 
 sportRail.addEventListener("focusout", event => {
-  if (preferences.rail === "hidden" && !railPinned && !preferenceDialog.open &&
+  if (usesDrawer() && !railPinned && !preferenceDialog.open &&
       !sportRail.contains(event.relatedTarget) && !sportRail.matches(":hover") && !railEdge.matches(":hover")) {
     setRailOpen(false);
   }
@@ -124,16 +139,17 @@ railToggle.addEventListener("click", () => {
 });
 
 document.addEventListener("pointerdown", event => {
-  if (!sportRail.inert && preferences.rail === "hidden" && !preferenceDialog.open &&
+  if (!sportRail.inert && usesDrawer() && !preferenceDialog.open &&
       !sportRail.contains(event.target) && !railEdge.contains(event.target)) setRailOpen(false);
 });
 document.addEventListener("keydown", event => {
-  if (event.key !== "Escape" || preferenceDialog.open || preferences.rail !== "hidden" || sportRail.inert) return;
+  if (event.key !== "Escape" || preferenceDialog.open || !usesDrawer() || sportRail.inert) return;
   setRailOpen(false, sportRail.contains(document.activeElement));
 });
 sportRail.addEventListener("click", event => {
-  if (preferences.rail === "hidden" && event.target.closest("a[href^='#']")) {
+  if (usesDrawer() && event.target.closest("a[href^='#']")) {
     setRailOpen(false, true);
+    if (phoneMenu.matches) window.scrollTo(0, 0);
   }
 });
 
@@ -173,7 +189,9 @@ function renderPreferenceSamples() {
   railPreview.dataset.mode = draft.rail;
   railPreview.dataset.side = draft.railSide;
   railPreviewTrigger.hidden = draft.rail !== "hidden";
-  railPreviewNote.textContent = railNotes[draft.rail];
+  railPreviewNote.textContent = phoneMenu.matches && draft.rail !== "hidden"
+    ? (draft.rail === "fixed" ? "휴대폰에서는 상단의 메뉴 버튼으로 엽니다." : "휴대폰에서는 상단의 메뉴 아이콘으로 엽니다.")
+    : railNotes[draft.rail];
   layoutPreview.dataset.position = draft.layout;
   textPreview.dataset.size = draft.text;
   volumeLabel.value = draft.volume + "%";
@@ -234,6 +252,7 @@ preferenceOpener.addEventListener("click", () => {
   setRailPreviewOpen(false);
   renderPreferenceSamples();
   activatePreferenceTab(preferenceTabs[0]);
+  if (phoneMenu.matches) setRailOpen(false);
   preferenceDialog.showModal();
   playRailPreviewDemo();
   preferenceTabs[0].focus();
@@ -275,4 +294,13 @@ for (const tab of preferenceTabs) {
     activatePreferenceTab(preferenceTabs[next], true);
   });
 }
+phoneMenu.addEventListener("change", () => {
+  const restoreFocus = sportRail.contains(document.activeElement) || document.activeElement === railToggle;
+  applyPreferences(true);
+  if (restoreFocus) {
+    const target = usesDrawer() ? railToggle : sportRail.querySelector("[aria-current]") || preferenceOpener;
+    target.focus({ preventScroll: true });
+  }
+  if (preferenceDialog.open) renderPreferenceSamples();
+});
 applyPreferences();

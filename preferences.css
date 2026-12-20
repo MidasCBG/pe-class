@@ -399,3 +399,68 @@ body[data-lesson-text="large"] .lesson :is(button, legend, .setting, .demo-foote
   body[data-rail-side="right"][data-rail-mode="fixed"] .sport-pick.disc span { display: block; }
   body[data-rail-side="right"][data-rail-mode="fixed"] .sport-pick br { display: initial; }
 }
+
+/* Phone navigation uses the existing drawer without changing the saved layout. */
+body[data-phone-menu][data-rail-open]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: #10291c52;
+  z-index: 30;
+}
+body[data-phone-menu] .sport-rail {
+  height: 100dvh;
+  overscroll-behavior: contain;
+}
+body[data-phone-menu] .sport-pick { min-height: 44px; }
+html:has(body[data-phone-menu]) { scroll-padding-top: 54px; }
+body[data-phone-menu] .sports-layout { padding-top: 54px; }
+body[data-phone-menu] .team-host:not(:has(.fixture-expanded)) { padding-top: 0; }
+body[data-phone-menu] .masthead { padding-inline-end: 0; }
+body[data-phone-menu] .rail-edge {
+  inset: 0 0 auto;
+  width: auto;
+  height: 54px;
+  background: #edf1ed;
+  border-bottom: 1px solid #d6e0d9;
+  z-index: 19;
+}
+body[data-phone-menu] .rail-reveal {
+  margin-inline: 10px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  min-width: 44px;
+  padding-inline: 12px;
+  border: 1px solid #c2d3c9;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+body[data-phone-menu] .rail-reveal svg { display: none; }
+body[data-phone-menu] .rail-reveal::before {
+  content: "";
+  width: 18px;
+  height: 2px;
+  background: currentColor;
+  box-shadow: 0 -6px, 0 6px;
+}
+body[data-phone-menu="fixed"] .rail-reveal::after { content: "메뉴"; }
+body[data-phone-menu][data-rail-side="right"] .app-sound {
+  left: 10px;
+  right: auto;
+}
+body[data-phone-menu][data-rail-open] .rail-edge {
+  z-index: 32;
+  background: transparent;
+  border: none;
+  pointer-events: none;
+}
+body[data-phone-menu][data-rail-open] .rail-reveal {
+  inset-inline: auto 0;
+  pointer-events: auto;
+}
+body[data-phone-menu][data-rail-open][data-rail-side="right"] .rail-reveal { inset-inline: 0 auto; }
+body[data-phone-menu][data-rail-open] .rail-reveal::before { display: none; }
+body[data-phone-menu][data-rail-open] .rail-reveal::after { content: "닫기"; }
