@@ -149,8 +149,10 @@ const FixtureView = (() => {
       try {
         if (!teams.length) localStorage.removeItem(storageKey);
         else localStorage.setItem(storageKey,JSON.stringify(snapshot()));
+        window.dispatchEvent?.(new Event("pe-fixtures-saved"));
         return true;
       } catch {
+        window.dispatchEvent?.(new Event("pe-fixtures-failed"));
         status("이 브라우저에 저장할 수 없습니다. 현재 탭에서만 결과가 유지됩니다.");
         return false;
       }
@@ -226,8 +228,16 @@ const FixtureView = (() => {
       scoreDialog.close();
       scoreEditor.save(null);
     });
-    get("fixture-score-form").addEventListener("submit", event => {
+    // The embedded page intentionally blocks form submissions. Commit locally on click or Enter.
+    const scoreForm = get("fixture-score-form");
+    get("save-fixture-score").addEventListener("click",storeScore);
+    scoreForm.addEventListener("submit",storeScore);
+    scoreForm.addEventListener("keydown", event => {
+      if (event.key === "Enter" && event.target.tagName === "INPUT") storeScore(event);
+    });
+    function storeScore(event) {
       event.preventDefault();
+      if (!scoreForm.reportValidity()) return;
       const {sides,inputs,winsNeeded,save} = scoreEditor;
       let result;
       try {
@@ -239,7 +249,7 @@ const FixtureView = (() => {
       }
       scoreDialog.close();
       save({...result,winner:sides[result.winner]});
-    });
+    }
     function scoreButton(label, open) {
       const button = el("button","match-score-button");
       button.type = "button";
@@ -922,7 +932,17 @@ const FixtureView = (() => {
     }
     updateModes();
     restore();
-    return {clear,exportSchedule};
+    return {clear,exportSchedule,validateWorkbook,
+      capture:()=>teams.length ? snapshot() : null,
+      replace(saved) {
+        if (!saved?.schedule) {
+          get("fixture-family").value = "knockout";
+          updateModes();
+        }
+        loadSnapshot(saved);
+        status("");
+      }
+    };
   }
   return {init};
 })();

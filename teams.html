@@ -5,28 +5,31 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'none'; font-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>팀편성 · 체육 교실</title>
-<link rel="stylesheet" href="./teams.css?v=v2.10.16">
-<link rel="stylesheet" href="./teams-fixtures.css?v=v2.10.16">
-<script defer src="./teams-excel.js?v=v2.10.16"></script>
-<script defer src="./teams-balance.js?v=v2.10.16"></script>
-<script defer src="./teams-fixtures.js?v=v2.10.16"></script>
-<script defer src="./teams-fixtures-archive.js?v=v2.10.16"></script>
-<script defer src="./teams-bracket.js?v=v2.10.16"></script>
-<script defer src="./fixture-pages.js?v=v2.10.16"></script>
-<script defer src="./teams-fixtures-ui.js?v=v2.10.16"></script>
-<script defer src="./teams-image.js?v=v2.10.16"></script>
-<script defer src="./teams-member-edit.js?v=v2.10.16"></script>
-<script defer src="./teams.js?v=v2.10.16"></script>
-<script defer src="./teams-layout.js?v=v2.10.16"></script>
+<link rel="stylesheet" href="./teams.css?v=v2.12.2">
+<link rel="stylesheet" href="./teams-fixtures.css?v=v2.12.2">
+<script defer src="./teams-excel.js?v=v2.12.2"></script>
+<script defer src="./teams-balance.js?v=v2.12.2"></script>
+<script defer src="./teams-fixtures.js?v=v2.12.2"></script>
+<script defer src="./teams-fixtures-archive.js?v=v2.12.2"></script>
+<script defer src="./teams-bracket.js?v=v2.12.2"></script>
+<script defer src="./fixture-pages.js?v=v2.12.2"></script>
+<script defer src="./teams-fixtures-ui.js?v=v2.12.2"></script>
+<script defer src="./teams-image.js?v=v2.12.2"></script>
+<script defer src="./teams-member-edit.js?v=v2.12.2"></script>
+<script defer src="./teams-cache.js?v=v2.12.2"></script>
+<script defer src="./teams-files.js?v=v2.12.2"></script>
+<script defer src="./teams.js?v=v2.12.2"></script>
+<script defer src="./teams-layout.js?v=v2.12.2"></script>
+<link rel="stylesheet" href="./teams-files.css?v=v2.12.2">
 </head>
 <body>
 <main class="team-page">
-  <header class="page-heading"><div><p class="eyebrow">PE CLASS / TEAM BUILDER</p><h1>팀편성</h1></div><span class="local-badge">이 기기에만 저장</span></header>
-  <p class="privacy"><strong>학생 정보는 이 브라우저에만 저장됩니다.</strong> 명단과 학생 특성을 서버로 전송하지 않습니다. ‘명단 삭제’를 누르면 이 앱의 저장 명단과 편성 결과를 지웁니다. 같은 기기·같은 브라우저·같은 사이트 주소에서 유지되며, 브라우저 데이터 삭제나 시크릿 모드에서는 사라질 수 있습니다.</p>
+  <header class="page-heading"><div><p class="eyebrow">PE CLASS / TEAM BUILDER</p><h1>팀편성</h1></div></header>
+  <section class="pe-tools" aria-label="수업 파일"></section>
   <p id="notice" class="notice" role="status" aria-live="polite"></p>
   <div class="workspace">
     <section class="card roster-card" aria-labelledby="roster-title">
-      <header class="card-header"><div><p class="eyebrow">01 / ROSTER</p><h2 id="roster-title">학생 명단 <span id="roster-count">0명</span></h2></div><button class="minor danger" id="erase" type="button">명단 삭제</button></header>
+      <header class="card-header"><div><p class="eyebrow">01 / ROSTER</p><h2 id="roster-title">학생 명단 <span id="roster-count">0명</span></h2></div></header>
       <div class="roster-tools"><button class="primary" id="edit" type="button">명단 입력</button><div id="excel-tools"><button class="minor" id="template" type="button">엑셀 양식 ↓</button><button class="minor" id="import" type="button">엑셀 불러오기</button><input id="excel-file" type="file" accept=".xlsx" hidden></div></div>
       <p class="small mobile-note" id="mobile-note" hidden>모바일에서는 직접 입력을 이용해 주세요. 엑셀 불러오기는 PC에서 사용할 수 있어요.</p>
       <fieldset class="classes"><legend>편성할 반 선택</legend><div id="class-filters"></div></fieldset>
@@ -39,11 +42,11 @@
         <div class="editor-heading"><h3 id="editor-title">학생 정보 입력</h3><span class="sensitive">학생 특성 표시 중</span></div>
         <p class="small">키·운동 능력·적극성은 선택 사항입니다. 선택하지 않으면 ‘중’으로 편성합니다. 저장하면 특성 정보는 화면에서 감춰집니다.</p>
         <div id="student-rows" class="student-rows"></div>
-        <div class="editor-actions"><button class="minor" id="add-student" type="button">+ 학생 추가</button><span></span><button class="minor" id="cancel-edit" type="button">취소</button><button class="primary" id="save-roster" type="button">명단 저장</button></div>
+        <div class="editor-actions"><button class="minor" id="add-student" type="button">+ 학생 추가</button><span></span><button class="minor" id="cancel-edit" type="button">취소</button><button class="primary" id="save-roster" type="button">이 브라우저에 저장</button></div>
       </section>
     </section>
     <section class="card results-card" aria-labelledby="results-title">
-  <header class="card-header"><div><p class="eyebrow">02 / TEAMS</p><h2 id="results-title">팀편성 결과</h2></div><div class="result-header-tools"><span id="selected-count">선택 0명</span><button id="save-teams-excel" class="minor" type="button" disabled>엑셀 저장</button><button id="save-teams-image" class="icon-action image-button" type="button" aria-label="이미지 저장" title="이미지 저장" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button></div></header>
+  <header class="card-header"><div><p class="eyebrow">02 / TEAMS</p><h2 id="results-title">팀편성 결과</h2></div><div class="result-header-tools"><span id="selected-count">선택 0명</span><button id="save-teams-excel" class="minor" type="button" disabled>엑셀 다운로드</button><button id="save-teams-image" class="icon-action image-button" type="button" aria-label="이미지 다운로드" title="이미지 다운로드" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button></div></header>
       <div class="conditions">
         <div class="condition-title"><h3>편성 조건</h3><button id="reset-conditions" class="subtle" type="button">조건 초기화</button></div>
         <div class="condition-groups">
@@ -76,7 +79,7 @@
 </main>
 <main id="fixture-page" class="team-page" hidden>
   <header class="page-heading"><div><p class="eyebrow">PE CLASS / MATCH SCHEDULER</p><h1 id="fixture-title">대진편성</h1></div><button class="icon-action" id="back-to-teams" type="button" title="팀편성으로 돌아가기" aria-label="팀편성으로 돌아가기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 5-7 7 7 7m-7-7h18"/></svg></button></header>
-  <p class="privacy"><strong>참가 팀, 대진표와 경기 결과는 이 브라우저에 저장됩니다.</strong> 학생 정보는 서버로 전송하지 않습니다.</p>
+  <section class="pe-tools" aria-label="수업 파일"></section>
   <div class="workspace fixture-workspace">
     <section class="card fixture-roster" aria-labelledby="fixture-roster-title">
       <header class="card-header">
@@ -97,15 +100,15 @@
         <div class="result-header-tools"><span id="fixture-count" class="small">0팀</span>
           <button id="load-fixtures-excel" class="minor" type="button" aria-describedby="fixture-excel-guide">엑셀 불러오기</button>
           <input id="fixtures-excel-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
-          <button id="save-fixtures-excel" class="minor" type="button" aria-describedby="fixture-excel-guide" disabled>엑셀 저장</button>
+          <button id="save-fixtures-excel" class="minor" type="button" aria-describedby="fixture-excel-guide" disabled>엑셀 다운로드</button>
           <button id="expand-fixtures" class="icon-action image-button" type="button" title="크게 보기" aria-label="크게 보기" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
-          <button id="save-fixtures-image" class="icon-action image-button" type="button" title="이미지 저장" aria-label="이미지 저장" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>
+          <button id="save-fixtures-image" class="icon-action image-button" type="button" title="이미지 다운로드" aria-label="이미지 다운로드" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>
           <button id="reset-fixtures" class="icon-action danger" type="button" title="대진표 초기화" aria-label="대진표 초기화"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v5h5m-5 0a8 8 0 1 1 .5 6"/></svg></button>
         </div>
       </header>
       <p id="fixture-excel-guide" class="small">
-        <strong>PC ↔모바일</strong>
-        엑셀 저장시 참가팀, 대진표, 승패와 점수가 모두 저장되며, 이 파일을 PC나 모바일에서 불러오면 모든 자료가 그대로 보여집니다.
+        <strong>엑셀 다운로드</strong>
+        참가 팀과 대진표, 경기 결과를 이 기기에 파일로 내려받습니다.
       </p>
       <details class="fixture-controls" id="fixture-options" open>
         <summary id="fixture-options-summary">경기 설정</summary>
@@ -166,7 +169,8 @@
     <p id="fixture-score-hint" class="small"></p>
     <div id="fixture-score-fields" class="fixture-score-fields"></div>
     <p id="fixture-score-status" class="small" role="alert"></p>
-    <div class="dialog-actions"><button id="clear-fixture-score" class="danger" type="button">기록 지우기</button><button id="cancel-fixture-score" class="minor" type="button">취소</button><button class="primary" type="submit">저장</button></div>
+    <p class="small pe-score-hint">점수는 이 브라우저에 기록됩니다. 다른 기기에서 보려면 [드라이브에 저장]을 누르세요.</p>
+    <div class="dialog-actions"><button id="clear-fixture-score" class="danger" type="button">기록 지우기</button><button id="cancel-fixture-score" class="minor" type="button">취소</button><button id="save-fixture-score" class="primary" type="submit">점수 기록</button></div>
   </form>
 </dialog>
 <dialog id="fixture-reset-dialog" aria-labelledby="fixture-reset-title">
@@ -218,9 +222,9 @@
   <div class="dialog-actions"><button id="cancel-singletons" class="minor" type="button">취소</button><button id="confirm-singletons" class="primary" type="button">편성 확정</button></div>
 </dialog>
 <dialog id="privacy-dialog" aria-labelledby="privacy-title"><h2 id="privacy-title">학생 특성이 표시됩니다</h2><p>편집 화면에는 키·운동 능력·적극성 정보가 나타납니다. 학생들에게 화면이 보이지 않는지 확인해 주세요.</p><div class="dialog-actions"><button class="minor" id="privacy-cancel" type="button">취소</button><button class="primary" id="privacy-confirm" type="button">확인 후 편집</button></div></dialog>
-<dialog id="delete-dialog" aria-labelledby="delete-title"><h2 id="delete-title">저장한 명단을 삭제할까요?</h2><p>이 브라우저에 저장된 명단과 특성, 현재 팀과 대진표를 삭제합니다. 이전에 따로 저장한 이미지 파일은 해당 저장 위치에서 삭제해 주세요.</p><div class="dialog-actions"><button class="minor" id="delete-cancel" type="button">취소</button><button class="primary" id="delete-confirm" type="button">명단 삭제</button></div></dialog>
+<dialog id="delete-dialog" aria-labelledby="delete-title"><h2 id="delete-title">이 브라우저의 수업 기록을 모두 지울까요?</h2><p>이 브라우저에 저장된 명단과 특성, 현재 팀과 대진표를 삭제합니다. 구글 드라이브와 따로 저장한 엑셀·이미지 파일은 남습니다. 필요하면 각각 삭제하세요.</p><div class="dialog-actions"><button class="minor" id="delete-cancel" type="button">취소</button><button class="primary" id="delete-confirm" type="button">수업 기록 삭제</button></div></dialog>
 <dialog id="image-dialog" aria-labelledby="image-title">
-  <h2 id="image-title">이미지 저장</h2>
+  <h2 id="image-title">이미지 다운로드</h2>
   <p id="image-privacy"></p>
   <div class="image-options">
     <label>파일 형식 <select id="image-format"><option value="png">PNG</option><option value="jpg">JPG</option></select></label>
@@ -231,5 +235,6 @@
   <p class="small" role="status" id="image-status"></p>
   <div class="dialog-actions"><button id="image-close" class="minor" type="button">닫기</button><button id="image-save" class="primary" type="button">저장 위치 선택</button></div>
 </dialog>
+<dialog id="pe-files" aria-labelledby="pe-title"></dialog>
 </body>
 </html>

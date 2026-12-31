@@ -56,7 +56,7 @@
       return normalize(saved.students);
     } catch {
       storageProblem = true;
-      message("저장 명단을 읽을 수 없거나 브라우저 저장이 차단되었습니다. 브라우저 설정을 확인해 주세요. 손상된 명단은 ‘명단 삭제’ 후 다시 입력할 수 있습니다.");
+      message("저장 명단을 읽을 수 없거나 브라우저 저장이 차단되었습니다. 브라우저 설정을 확인해 주세요. 손상된 명단은 ‘수업 기록 삭제’ 후 다시 입력할 수 있습니다.");
       return [];
     }
   }
@@ -207,8 +207,8 @@
       const rows = [...get("student-rows").children].map(row =>
         Object.fromEntries([...row.querySelectorAll("[data-field]")].map(input => [input.dataset.field,input.value])));
       const students = normalize(rows.filter(row => fields.some(field => row[field])));
-      if (!students.length) throw new Error("학생을 입력해 주세요. 명단 전체 삭제는 ‘명단 삭제’를 이용해 주세요.");
-      if (storageProblem && localStorage.getItem(storageKey)) throw new Error("기존 저장 명단을 확인할 수 없습니다. ‘명단 삭제’ 후 다시 저장해 주세요.");
+      if (!students.length) throw new Error("학생을 입력해 주세요. 명단 전체 삭제는 ‘수업 기록 삭제’를 이용해 주세요.");
+      if (storageProblem && localStorage.getItem(storageKey)) throw new Error("기존 저장 명단을 확인할 수 없습니다. ‘수업 기록 삭제’ 후 다시 저장해 주세요.");
       const excludedStudents = new Set(roster.filter(student => student.excluded)
         .map(student => JSON.stringify([student.class,student.number,student.name])));
       for (const student of students) {
@@ -479,7 +479,6 @@
   });
   get("cancel-edit").addEventListener("click", () => { revision++; closeEditor(); message(); get("edit").focus(); });
   get("save-roster").addEventListener("click",saveRoster);
-  get("erase").addEventListener("click", () => get("delete-dialog").showModal());
   get("delete-cancel").addEventListener("click", () => get("delete-dialog").close());
   get("delete-confirm").addEventListener("click", () => {
     try {
@@ -488,6 +487,7 @@
       const fixturesCleared = fixtures.clear();
       revision++; roster = []; selectedClasses.clear(); storageProblem = false; pendingAction = null;
       closeEditor(); clearResults(); renderClasses(); renderRoster();
+      files.forget();
       get("delete-dialog").close();
       message(fixturesCleared ? "이 앱의 저장 명단과 학생 특성, 편성 결과를 삭제했습니다." : "명단을 삭제했습니다. 저장된 대진표는 브라우저 설정에서 지워 주세요.");
     } catch { message("저장 명단을 삭제하지 못했습니다. 브라우저의 사이트 데이터 설정을 확인해 주세요."); }
@@ -502,7 +502,7 @@
       if (currentRevision !== revision) return;
       if (!students.length) throw new Error("엑셀에 입력된 학생이 없습니다.");
       startEditor(students);
-      message(students.length+"명의 명단을 기기에서 읽었습니다. 기존 명단을 대체할 내용을 확인한 뒤 ‘명단 저장’을 눌러 주세요.");
+      message(students.length+"명의 명단을 기기에서 읽었습니다. 기존 명단을 대체할 내용을 확인한 뒤 ‘이 브라우저에 저장’을 눌러 주세요.");
     } catch (error) { if (currentRevision === revision) message(error.message); }
     finally { event.target.value = ""; }
   });
@@ -546,4 +546,50 @@
   });
   roster = readSaved(); selectedClasses = new Set(roster.map(student => student.class));
   renderClasses(); renderRoster();
+
+  // The participant list, generated teams and fixture entrants may intentionally differ.
+  const files = TeamFiles.init({
+    editing:()=>!get("editor").hidden,
+    capture:()=>({
+      format:"pe-class",schema:1,roster,
+      formation:{selected:[...selectedClasses],conditions,teams:result,individual:individualResult,targetSize:resultTargetSize,
+        mode:document.querySelector('input[name="size-mode"]:checked').value,
+        count:get("team-count").value,capacity:get("team-capacity").value,colors:showGenderColors},
+      fixtures:fixtures.capture()
+    }),
+    validate(data) {
+      const f = data?.formation;
+      if (data?.format !== "pe-class" || data.schema !== 1 || !Array.isArray(f?.selected) ||
+          !Array.isArray(f.teams) || !["count","size","individual"].includes(f.mode) ||
+          typeof f.individual !== "boolean" || typeof f.colors !== "boolean" ||
+          ![f.count,f.capacity].every(n=>typeof n === "string" && n.length<=16) ||
+          !Number.isInteger(f.targetSize) || f.targetSize<1 || f.targetSize>1000 ||
+          !["class","height","gender"].every(k=>[null,"mix","separate"].includes(f.conditions?.[k])) ||
+          !["ability","initiative"].every(k=>typeof f.conditions?.[k] === "boolean")) throw new Error("잘못된 팀편성 정보");
+      const students = normalize(data.roster);
+      const classes = new Set(students.map(s=>s.class));
+      if (f.selected.some(c=>!classes.has(c))) throw new Error("학급 정보 오류");
+      if (f.teams.length) fixtures.validateWorkbook({version:1,teams:f.teams,individual:f.individual,
+        targetSize:f.targetSize,schedule:null,picks:[],leaguePicks:[]});
+      if (data.fixtures !== null) fixtures.validateWorkbook(data.fixtures);
+      if (!students.length && !f.teams.length && !data.fixtures) throw new Error("빈 수업 파일");
+    },
+    restore(data,formationOnly=false) {
+      const f = data.formation;
+      if (!formationOnly) {
+        revision++; pendingAction=null; storageProblem=false;
+        closeEditor(); message(); roster=normalize(data.roster);
+        fixtures.replace(data.fixtures);
+      }
+      for (const k of Object.keys(conditions)) conditions[k]=f.conditions[k];
+      selectedClasses=new Set(f.selected);
+      get("team-count").value=f.count; get("team-capacity").value=f.capacity;
+      const radio=document.querySelector('input[name="size-mode"][value="'+f.mode+'"]');
+      radio.checked=true; radio.dispatchEvent(new Event("change"));
+      showGenderColors=f.colors;
+      updateGenderColors(); updateConditions(); renderClasses(); renderRoster();
+      if (f.teams.length) finishTeams(f.teams,TeamMemberEdit.assignments(f.teams).size,f.individual,f.targetSize);
+      else {individualResult=false;resultTargetSize=1;clearResults();}
+    }
+  });
 })();
