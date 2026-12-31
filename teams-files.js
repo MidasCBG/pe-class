@@ -57,7 +57,7 @@ const TeamFiles = (() => {
         "[연결 해제]만 하면 기록이 남아요. 사용한 기기와 브라우저마다 기록을 지우고 공용 기기에서는 구글 계정에서도 로그아웃하세요."],
       ["구글 드라이브 파일 삭제","[파일 열기]에서 파일 옆 휴지통을 누른 뒤 [휴지통으로 이동]을 선택하세요. 이 브라우저의 작업은 남아요. 복원과 영구 삭제는 구글 드라이브 휴지통에서 할 수 있어요.",
         "open","파일 오른쪽 끝, 열기 버튼 옆의 빨간 휴지통 버튼",588,87],
-      ["학생 정보 관리","학생 실명 대신 별칭을 권장해요. 파일 이름에 학생 이름을 넣지 말고 수업 파일을 다른 사람과 공유하지 마세요. 내려받은 엑셀과 이미지도 각 기기에서 따로 삭제하세요."]
+      ["학생 정보 관리","내려받은 엑셀과 이미지도 각 기기에서 따로 삭제하세요."]
     ]]
   ];
   function init(model) {
@@ -297,7 +297,7 @@ const TeamFiles = (() => {
       overwrite.disabled=!target.value;
       target.addEventListener("change",()=>overwrite.disabled=!target.value);
       second.append(existing,overwrite);content.append(second);
-      line("현재 명단 전체와 학생 특성, 팀편성 결과, 대진표와 경기 결과가 함께 저장됩니다. 파일명에 학생 이름을 쓰지 마세요.","pe-small");
+      line("전체 명단과 학생 특성, 팀편성 결과, 대진표와 경기 결과가 함께 저장돼요. 파일 이름은 반과 종목으로 정하고, 본인만 열 수 있도록 비공개로 보관하세요.","pe-small");
     }
     function review(f,kind) {
       const back=kind==="open"||kind==="trash"?"open":"save";
