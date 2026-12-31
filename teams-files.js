@@ -128,7 +128,7 @@ const TeamFiles = (() => {
     function finish(text){dialog.close();flash=text;refresh();}
     function guide(){
       show("팀편성·대진편성 사용법");
-      line("이 브라우저에는 로그인 없이 자동 저장돼요. "+saveFirst+" 다른 기기에서는 같은 구글 계정으로 로그인해 [파일 열기]를 선택하세요.","pe-info");
+      line("모든 수업 콘텐츠와 팀편성·대진편성은 로그인 없이 이용할 수 있어요. 구글 드라이브를 사용할 때만 로그인하세요.","pe-info");
       const nav=node("div","pe-tabs"),steps=node("div","pe-guide");
       function select(index) {
         [...nav.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));

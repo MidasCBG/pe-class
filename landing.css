@@ -15,6 +15,23 @@
   max-width: 56rem;
 }
 
+.landing .pe-access-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: clamp(12px, 2vh, 22px);
+  font-size: clamp(14px, 1.35vw, 19px);
+  line-height: 1.5;
+  font-weight: 600;
+  letter-spacing: -.035em;
+  word-break: keep-all;
+  text-wrap: balance;
+  color: #fff;
+}
+.pe-access-note svg { flex: none; width: 1.3em; height: 1.3em; }
+.pe-access-note svg, .pe-access-note strong { color: #d7f18d; }
+.pe-access-note strong { white-space: nowrap; }
+
 .landing h1 {
   margin: 0 0 .38em;
   font-size: clamp(36px, 5.5vw, 84px);
